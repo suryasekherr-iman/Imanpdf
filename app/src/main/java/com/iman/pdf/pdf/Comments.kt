@@ -5,6 +5,7 @@ import com.artifex.mupdf.fitz.Document
 import com.artifex.mupdf.fitz.PDFAnnotation
 import com.artifex.mupdf.fitz.PDFPage
 import com.iman.pdf.annot.HighlightMark
+import com.iman.pdf.annot.FillMark
 import com.iman.pdf.annot.Mark
 import com.iman.pdf.annot.SignMark
 import com.iman.pdf.annot.StrokeMark
@@ -60,6 +61,7 @@ object Comments {
                 "",
                 false
             )
+            is FillMark -> CommentItem(mark.page, "Fill", "", false)
             is SignMark -> CommentItem(mark.page, "Signature", "", false)
         }
     }
