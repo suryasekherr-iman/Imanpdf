@@ -74,7 +74,8 @@ fun AnnotationLayer(
                                 page,
                                 annot.color,
                                 annot.strokeWidth,
-                                points.toList()
+                                points.toList(),
+                                annot.opacity
                             )
                         },
                         onDrag = { change, _ ->
@@ -84,7 +85,8 @@ fun AnnotationLayer(
                                 page,
                                 annot.color,
                                 annot.strokeWidth,
-                                points.toList()
+                                points.toList(),
+                                annot.opacity
                             )
                         },
                         onDragEnd = {
@@ -136,6 +138,7 @@ fun AnnotationLayer(
                         return textMark(
                             page,
                             annot.color,
+                            annot.opacity,
                             kind,
                             lines,
                             start.x / pageW,
@@ -202,6 +205,7 @@ fun AnnotationLayer(
 private fun textMark(
     page: Int,
     color: Int,
+    opacity: Float,
     kind: Int,
     lines: List<List<TextGlyph>>,
     startX: Float,
@@ -221,7 +225,8 @@ private fun textMark(
             areas.maxOf { it.right },
             areas.maxOf { it.bottom },
             kind,
-            areas
+            areas,
+            opacity
         )
     }
     val left = minOf(startX, endX).coerceIn(0f, 1f)
@@ -233,5 +238,5 @@ private fun textMark(
         top = (top - MIN_HIGHLIGHT_HEIGHT / 2f).coerceAtLeast(0f)
         bottom = (bottom + MIN_HIGHLIGHT_HEIGHT / 2f).coerceAtMost(1f)
     }
-    return HighlightMark(page, color, left, top, right, bottom, kind)
+    return HighlightMark(page, color, left, top, right, bottom, kind, opacity = opacity)
 }
