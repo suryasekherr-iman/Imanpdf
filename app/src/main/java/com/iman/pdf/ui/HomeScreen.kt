@@ -304,6 +304,7 @@ fun HomeScreen(
                             contentScale = ContentScale.Fit
                         )
                     }
+                    Spacer(modifier = Modifier.weight(1f))
                     IconButton(
                         onClick = {
                             scope.launch {
