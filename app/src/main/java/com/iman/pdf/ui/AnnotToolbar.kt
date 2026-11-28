@@ -9,10 +9,12 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.FormatUnderlined
@@ -26,6 +28,7 @@ import androidx.compose.material.icons.outlined.Cancel
 import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Draw
 import androidx.compose.material.icons.outlined.Gesture
+import androidx.compose.material.icons.outlined.FormatColorFill
 import androidx.compose.material.icons.outlined.Highlight
 import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.StickyNote2
@@ -58,13 +61,20 @@ import com.iman.pdf.annot.SignatureStore
 import com.iman.pdf.annot.TextMark
 
 private val palette = listOf(
-    0xFF000000.toInt(),
-    0xFFE53935.toInt(),
-    0xFF1E88E5.toInt(),
-    0xFF43A047.toInt(),
-    0xFFFFEB3B.toInt(),
-    0xFFFB8C00.toInt(),
-    0xFF8E24AA.toInt()
+    0xFF000000.toInt(), 0xFF69D923.toInt(), 0xFFFFC928.toInt(), 0xFFFF7900.toInt(),
+    0xFFE33124.toInt(), 0xFFA12C88.toInt(), 0xFF28D4E8.toInt(), 0xFF00875A.toInt(),
+    0xFFFFF176.toInt(), 0xFFFFC09F.toInt(), 0xFFF47B9B.toInt(), 0xFFE56CF0.toInt(),
+    0xFFFFFFFF.toInt(), 0xFFCCCCCC.toInt(), 0xFFAAAAAA.toInt(), 0xFF777777.toInt(),
+    0xFF444444.toInt(), 0xFF3D5AFE.toInt()
+)
+
+private val symbolGroups = listOf(
+    "Checks & bullets" to "✓ ✔ ☑ ✅ ✕ ✖ ✗ ✘ ❌ • · ‣ ⁃ ◦ ◉ ○ ◌ ● ◘ ◙ ▪ ▫ ■ □ ▢ ▣ ◆ ◇ ◈ ❖ ★ ☆ ✦ ✧ ✩ ✪ ✫ ✬ ✭ ✮ ✯ ✰".split(" "),
+    "Currency" to "$ ¢ £ ¤ ¥ ֏ ؋ ৳ ฿ ៛ ₡ ₦ ₨ ₩ ₪ ₫ € ₭ ₮ ₯ ₰ ₱ ₲ ₳ ₴ ₵ ₶ ₷ ₸ ₹ ₺ ₻ ₼ ₽ ₾ ₿".split(" "),
+    "Brackets & lines" to "( ) [ ] { } ⟨ ⟩ ⟪ ⟫ ⟦ ⟧ ⦃ ⦄ ⦗ ⦘ 「 」 『 』 【 】 〔 〕 〖 〗 | ¦ ‖ │ ┃ ┆ ┇ ┊ ┋ ╎ ╏ ─ ━ ┄ ┅ ┈ ┉ ╌ ╍ ╱ ╲ ╳".split(" "),
+    "Math & science" to "- − × ÷ = ≠ ≈ ≡ ≢ ≤ ≥ < > ≪ ≫ ± ∓ √ ∛ ∜ ∞ π τ φ ω ∆ ∑ ∏ ∫ ∬ ∭ ∮ ∂ ∇ ∀ ∃ ∄ ∈ ∉ ∋ ∌ ∩ ∪ ⊂ ⊃ ⊆ ⊇ ∅ ⊕ ⊗ ⊥ ∥ ∟ ∠ ∡ ∢ ∴ ∵ ∝ ‰ ‱ ° ′ ″".split(" "),
+    "Arrows" to "← ↑ → ↓ ↔ ↕ ↖ ↗ ↘ ↙ ↤ ↥ ↦ ↧ ⇐ ⇑ ⇒ ⇓ ⇔ ⇕ ⇖ ⇗ ⇘ ⇙ ➔ ➘ ➙ ➚ ➛ ➜ ➝ ➞ ➟ ➠ ➡ ➢ ➣ ➤ ➥ ➦ ➧ ➨ ➩ ➪ ➫ ➬ ➭ ➮ ➯ ➱ ➲ ➳ ➴ ➵ ➶ ➷ ➸ ➹ ➺ ➻ ➼ ➽ ➾ ↺ ↻ ⇄ ⇅ ⇆ ⇇ ⇈ ⇉ ⇊".split(" "),
+    "Other signs" to "© ® ™ ℠ ℗ § ¶ † ‡ ※ ⁂ ⁕ ⁑ ⁎ ⁜ ‽ ⁇ ⁈ ⁉ ¡ ¿ № ℅ ℆ ℁ ℀ ℃ ℉ Ω ℧ K Å ℮ ℹ ℞ ℟ ℡ ℣ ℤ ℕ ℝ ℚ ℂ ℙ ♠ ♣ ♥ ♦ ♤ ♧ ♡ ♢ ♪ ♫ ♬ ♭ ♮ ♯".split(" ")
 )
 
 @Composable
@@ -75,6 +85,7 @@ fun AnnotToolbar(
 ) {
     val context = LocalContext.current
     var confirmClose by remember { mutableStateOf(false) }
+    var symbolsOpen by remember { mutableStateOf(false) }
     var typed by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
@@ -113,6 +124,9 @@ fun AnnotToolbar(
                 }
                 ToolButton(Icons.Outlined.Draw, annot.tool == AnnotTool.DRAW) {
                     annot.select(toggle(annot.tool, AnnotTool.DRAW))
+                }
+                ToolButton(Icons.Outlined.FormatColorFill, annot.tool == AnnotTool.FILL) {
+                    annot.select(toggle(annot.tool, AnnotTool.FILL))
                 }
                 ToolButton(Icons.Outlined.TextFields, annot.tool == AnnotTool.TEXT) {
                     annot.select(toggle(annot.tool, AnnotTool.TEXT))
@@ -182,37 +196,45 @@ fun AnnotToolbar(
             }
         }
 
-        if (annot.tool != AnnotTool.NONE) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(vertical = 6.dp),
-                horizontalArrangement = Arrangement.SpaceEvenly,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                palette.forEach { argb ->
-                    val chosen = annot.color == argb
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .clip(CircleShape)
-                            .background(Color(argb))
-                            .border(
-                                width = if (chosen) 3.dp else 1.dp,
-                                color = if (chosen) {
-                                    MaterialTheme.colorScheme.onSurface
-                                } else {
-                                    MaterialTheme.colorScheme.outline
-                                },
-                                shape = CircleShape
+        if (annot.tool != AnnotTool.NONE && annot.tool != AnnotTool.ERASE) {
+            Column(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
+                Text("Color", style = MaterialTheme.typography.labelMedium)
+                palette.chunked(6).forEach { colorRow ->
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
+                        horizontalArrangement = Arrangement.SpaceEvenly
+                    ) {
+                        colorRow.forEach { argb ->
+                            val chosen = annot.color == argb
+                            Box(
+                                modifier = Modifier.size(30.dp).clip(CircleShape)
+                                    .background(Color(argb))
+                                    .border(
+                                        width = if (chosen) 3.dp else 1.dp,
+                                        color = if (chosen) MaterialTheme.colorScheme.primary
+                                            else MaterialTheme.colorScheme.outline,
+                                        shape = CircleShape
+                                    )
+                                    .clickable { annot.color = argb }
                             )
-                            .clickable { annot.color = argb }
-                    )
+                        }
+                    }
                 }
+                Text("Opacity", style = MaterialTheme.typography.labelMedium)
+                Slider(
+                    value = annot.opacity.coerceIn(0.05f, 1f),
+                    onValueChange = { annot.opacity = it },
+                    valueRange = 0.05f..1f
+                )
             }
         }
 
         if (annot.tool == AnnotTool.SIGN) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Signature thickness", style = MaterialTheme.typography.labelMedium)
+                Slider(value = annot.strokeWidth, onValueChange = { annot.strokeWidth = it },
+                    valueRange = 0.002f..0.014f, modifier = Modifier.padding(start = 8.dp))
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -244,6 +266,10 @@ fun AnnotToolbar(
             )
         }
 
+        if (annot.tool == AnnotTool.FILL) {
+            Text("Drag on the PDF to fill a rectangular area", style = MaterialTheme.typography.labelMedium)
+        }
+
         if (annot.tool == AnnotTool.DRAW) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -259,10 +285,17 @@ fun AnnotToolbar(
             }
         }
 
-        if (annot.tool == AnnotTool.TEXT ||
-            annot.tool == AnnotTool.NOTE ||
-            annot.tool == AnnotTool.DATE
-        ) {
+        if (annot.tool == AnnotTool.TEXT || annot.tool == AnnotTool.NOTE || annot.tool == AnnotTool.DATE) {
+            if (annot.tool == AnnotTool.TEXT) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    TextButton(onClick = { annot.symbolBold = !annot.symbolBold }) {
+                        Text(if (annot.symbolBold) "Bold symbols" else "Regular symbols")
+                    }
+                    Text("Weight", style = MaterialTheme.typography.labelMedium)
+                    Slider(value = annot.symbolWeight, onValueChange = { annot.symbolWeight = it },
+                        valueRange = 0.5f..1.8f, modifier = Modifier.weight(1f))
+                }
+            }
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
@@ -305,12 +338,15 @@ fun AnnotToolbar(
                 Text(if (annot.tool == AnnotTool.NOTE) "Add note" else "Add text")
             },
             text = {
-                OutlinedTextField(
-                    value = typed,
-                    onValueChange = { typed = it },
-                    placeholder = { Text("Type here") },
-                    minLines = 2
-                )
+                Column {
+                    OutlinedTextField(
+                        value = typed,
+                        onValueChange = { typed = it },
+                        placeholder = { Text("Type here") },
+                        minLines = 2
+                    )
+                    TextButton(onClick = { symbolsOpen = true }) { Text("Insert symbol") }
+                }
             },
             confirmButton = {
                 TextButton(
@@ -325,7 +361,10 @@ fun AnnotToolbar(
                                     text = text,
                                     color = annot.color,
                                     size = annot.textSize,
-                                    boxed = annot.tool == AnnotTool.NOTE
+                                    boxed = annot.tool == AnnotTool.NOTE,
+                                    opacity = annot.opacity,
+                                    bold = annot.symbolBold,
+                                    weight = annot.symbolWeight
                                 )
                             )
                         }
@@ -346,6 +385,27 @@ fun AnnotToolbar(
                     Text("Cancel")
                 }
             }
+        )
+    }
+
+    if (symbolsOpen) {
+        AlertDialog(
+            onDismissRequest = { symbolsOpen = false },
+            title = { Text("Choose a symbol") },
+            text = {
+                Column(modifier = Modifier.heightIn(max = 440.dp).verticalScroll(rememberScrollState())) {
+                    symbolGroups.forEach { (heading, symbols) ->
+                        Text(heading, style = MaterialTheme.typography.titleSmall,
+                            modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+                        Row(modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())) {
+                            symbols.forEach { symbol ->
+                                TextButton(onClick = { typed += symbol }) { Text(symbol) }
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = { TextButton(onClick = { symbolsOpen = false }) { Text("Done") } }
         )
     }
 
