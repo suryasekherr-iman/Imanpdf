@@ -172,7 +172,11 @@ fun AnnotToolbar(
                     } else {
                         onClose()
                     }
-                }
+                },
+                colors = IconButtonDefaults.iconButtonColors(
+                    contentColor = MaterialTheme.colorScheme.onSurface,
+                    disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             ) {
                 Icon(Icons.Filled.Close, contentDescription = "Close")
             }
@@ -395,16 +399,19 @@ private fun ToolButton(
                 } else {
                     Color.Transparent
                 }
-            )
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = null,
-            tint = if (selected) {
+            ),
+        colors = IconButtonDefaults.iconButtonColors(
+            contentColor = if (selected) {
                 MaterialTheme.colorScheme.primary
             } else {
                 MaterialTheme.colorScheme.onSurface
-            }
+            },
+            disabledContentColor = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null
         )
     }
 }
