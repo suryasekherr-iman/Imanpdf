@@ -304,22 +304,6 @@ fun HomeScreen(
                             contentScale = ContentScale.Fit
                         )
                     }
-                    Spacer(modifier = Modifier.weight(1f))
-                    Avatar(
-                        path = photo,
-                        size = 36.dp,
-                        modifier = Modifier.clickable { onOpenSettings() }
-                    )
-                    IconButton(
-                        onClick = { searching = true },
-                        modifier = Modifier.size(44.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.Search,
-                            contentDescription = "Search",
-                            tint = MaterialTheme.colorScheme.onSurface
-                        )
-                    }
                     IconButton(
                         onClick = {
                             scope.launch {
@@ -338,6 +322,35 @@ fun HomeScreen(
                             modifier = Modifier.size(22.dp)
                         )
                     }
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(44.dp)
+                            .clip(RoundedCornerShape(14.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                            .clickable { searching = true }
+                            .padding(horizontal = 12.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Search,
+                            contentDescription = "Search",
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                        Text(
+                            text = "Search PDFs",
+                            modifier = Modifier.padding(start = 8.dp),
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            style = MaterialTheme.typography.bodyMedium
+                        )
+                    }
+                    Avatar(
+                        path = photo,
+                        size = 36.dp,
+                        modifier = Modifier
+                            .padding(start = 8.dp)
+                            .clickable { onOpenSettings() }
+                    )
                 }
             }
 
