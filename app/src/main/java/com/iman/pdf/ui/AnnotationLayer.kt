@@ -24,6 +24,7 @@ import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.input.pointer.pointerInput
 import com.iman.pdf.annot.AnnotController
 import com.iman.pdf.annot.AnnotTool
+import com.iman.pdf.annot.FillMark
 import com.iman.pdf.annot.HighlightMark
 import com.iman.pdf.annot.MarkPainter
 import com.iman.pdf.annot.MarkRect
@@ -59,7 +60,7 @@ fun AnnotationLayer(
     val gestureModifier = if (tool == AnnotTool.NONE) {
         Modifier
     } else {
-        Modifier.pointerInput(tool, annot.color, annot.strokeWidth, annot.textSize) {
+        Modifier.pointerInput(tool, annot.color, annot.opacity, annot.strokeWidth, annot.textSize) {
             val w = size.width.toFloat().coerceAtLeast(1f)
             val h = size.height.toFloat().coerceAtLeast(1f)
             when (tool) {
@@ -90,6 +91,29 @@ fun AnnotationLayer(
                             annot.live?.let { annot.add(it) }
                             annot.live = null
                         },
+                        onDragCancel = { annot.live = null }
+                    )
+                }
+
+                AnnotTool.FILL -> {
+                    fun fillMark(start: Offset, end: Offset): FillMark {
+                        val left = minOf(start.x, end.x) / w
+                        val top = minOf(start.y, end.y) / h
+                        val right = maxOf(start.x, end.x) / w
+                        val bottom = maxOf(start.y, end.y) / h
+                        return FillMark(page, annot.color, annot.opacity,
+                            MarkRect(left, top, right, bottom), annot.strokeWidth)
+                    }
+                    detectDragGestures(
+                        onDragStart = { start -> annot.live = fillMark(start, start) },
+                        onDrag = { change, _ ->
+                            change.consume()
+                            val start = (annot.live as? FillMark)?.rect?.let {
+                                Offset(it.left * w, it.top * h)
+                            } ?: change.position
+                            annot.live = fillMark(start, change.position)
+                        },
+                        onDragEnd = { (annot.live as? FillMark)?.let { annot.add(it) }; annot.live = null },
                         onDragCancel = { annot.live = null }
                     )
                 }
