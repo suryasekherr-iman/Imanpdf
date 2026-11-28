@@ -67,7 +67,8 @@ data class TextMark(
     val size: Float,
     val boxed: Boolean,
     val opacity: Float = 1f,
-    val bold: Boolean = false
+    val bold: Boolean = false,
+    val weight: Float = 1f
 ) : Mark()
 
 data class SignMark(
@@ -95,6 +96,7 @@ class AnnotController {
     var strokeWidth by mutableFloatStateOf(0.004f)
     var opacity by mutableFloatStateOf(0.4f)
     var symbolBold by mutableStateOf(false)
+    var symbolWeight by mutableFloatStateOf(1f)
     var textSize by mutableFloatStateOf(0.03f)
     var live by mutableStateOf<Mark?>(null)
     var pendingText by mutableStateOf<PendingText?>(null)
@@ -357,7 +359,15 @@ object MarkPainter {
         paint.textSize = mark.size * width
         paint.color = mark.color
         paint.alpha = (255f * mark.opacity).toInt().coerceIn(0, 255)
-        paint.typeface = if (mark.bold) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT
+        paint.typeface = when {
+            mark.bold || mark.weight >= 1.25f -> android.graphics.Typeface.DEFAULT_BOLD
+            mark.weight <= 0.75f -> android.graphics.Typeface.create("sans-serif-light", android.graphics.Typeface.NORMAL)
+            else -> android.graphics.Typeface.DEFAULT
+        }
+        if (mark.weight > 1f && !mark.bold) {
+            paint.style = Paint.Style.FILL_AND_STROKE
+            paint.strokeWidth = (mark.weight - 1f) * paint.textSize * 0.06f
+        }
         val lines = mark.text.split("\n")
         val metrics = paint.fontMetrics
         val lineHeight = metrics.descent - metrics.ascent
