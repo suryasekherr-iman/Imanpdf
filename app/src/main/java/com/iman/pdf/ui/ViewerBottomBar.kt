@@ -28,6 +28,7 @@ import androidx.compose.material.icons.outlined.Check
 import androidx.compose.material.icons.outlined.Create
 import androidx.compose.material.icons.outlined.Draw
 import androidx.compose.material.icons.outlined.FormatUnderlined
+import androidx.compose.material.icons.outlined.FormatColorFill
 import androidx.compose.material.icons.outlined.StrikethroughS
 import androidx.compose.material.icons.outlined.Backspace
 import androidx.compose.material.icons.outlined.GridView
@@ -113,6 +114,7 @@ fun ViewerBottomBar(
         ViewerToolItem("strike", Icons.Outlined.StrikethroughS, "Strikethrough") { onTool(AnnotTool.STRIKE) },
         ViewerToolItem("erase", Icons.Outlined.Backspace, "Eraser") { onTool(AnnotTool.ERASE) },
         ViewerToolItem("draw", Icons.Outlined.Draw, "Draw") { onTool(AnnotTool.DRAW) },
+        ViewerToolItem("fill", Icons.Outlined.FormatColorFill, "Fill") { onTool(AnnotTool.FILL) },
         ViewerToolItem("note", Icons.Outlined.StickyNote2, "Note") { onTool(AnnotTool.NOTE) },
         ViewerToolItem("check", Icons.Outlined.Check, "Tick") { onTool(AnnotTool.CHECK) },
         ViewerToolItem("cross", Icons.Outlined.Cancel, "Cross") { onTool(AnnotTool.CROSS) },
