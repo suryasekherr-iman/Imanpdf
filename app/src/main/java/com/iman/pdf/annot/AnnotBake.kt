@@ -39,6 +39,7 @@ object AnnotBake {
                         val height = (bounds.y1 - bounds.y0).coerceAtLeast(1f)
                         pageMarks.forEach { mark ->
                             when (mark) {
+                                is FillMark -> addFillStamp(page, bounds, mark)
                                 is HighlightMark -> {
                                     val type = when (mark.kind) {
                                         1 -> PDFAnnotation.TYPE_UNDERLINE
@@ -59,7 +60,7 @@ object AnnotBake {
                                     }.toTypedArray()
                                     annotation.setQuadPoints(quads)
                                     annotation.setColor(color(mark.color))
-                                    annotation.setOpacity(if (mark.kind == 0) 0.42f else 1f)
+                                    annotation.setOpacity(mark.opacity)
                                     annotation.update()
                                     annotation.destroy()
                                 }
@@ -71,6 +72,7 @@ object AnnotBake {
                                     annotation.setInkList(arrayOf(points))
                                     annotation.setColor(color(mark.color))
                                     annotation.setBorderWidth((mark.width * width).coerceAtLeast(0.8f))
+                                    annotation.setOpacity(mark.opacity)
                                     annotation.update()
                                     annotation.destroy()
                                 }
@@ -89,7 +91,8 @@ object AnnotBake {
                                     }.toTypedArray()
                                     annotation.setInkList(strokes)
                                     annotation.setColor(color(mark.color))
-                                    annotation.setBorderWidth((boxWidth * 0.015f).coerceAtLeast(0.8f))
+                                    annotation.setBorderWidth((boxWidth * 0.015f * mark.strokeScale).coerceAtLeast(0.8f))
+                                    annotation.setOpacity(mark.opacity)
                                     annotation.update()
                                     annotation.destroy()
                                 }
@@ -104,6 +107,48 @@ object AnnotBake {
             } catch (e: Exception) { com.iman.pdf.logSwallowed("AnnotBake:104", e); null }
             finally { try { document?.destroy() } catch (e: Exception) { com.iman.pdf.logSwallowed("AnnotBake:105", e) } }
         }
+
+    /** Store a semi-transparent filled rectangle as a PDF stamp appearance. */
+    private fun addFillStamp(page: PDFPage, bounds: Rect, mark: FillMark) {
+        val pageWidth = (bounds.x1 - bounds.x0).coerceAtLeast(1f)
+        val pageHeight = (bounds.y1 - bounds.y0).coerceAtLeast(1f)
+        val left = bounds.x0 + mark.rect.left * pageWidth
+        val top = bounds.y0 + mark.rect.top * pageHeight
+        val right = bounds.x0 + mark.rect.right * pageWidth
+        val bottom = bounds.y0 + mark.rect.bottom * pageHeight
+        val stampWidth = ceil((right - left).coerceAtLeast(1f) * 2f).toInt().coerceIn(1, 4096)
+        val stampHeight = ceil((bottom - top).coerceAtLeast(1f) * 2f).toInt().coerceIn(1, 4096)
+        var bitmap = Bitmap.createBitmap(stampWidth, stampHeight, Bitmap.Config.ARGB_8888)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = mark.color
+            alpha = (255f * mark.opacity).toInt().coerceIn(0, 255)
+            style = Paint.Style.FILL
+        }
+        Canvas(bitmap).drawRect(0f, 0f, stampWidth.toFloat(), stampHeight.toFloat(), paint)
+        val rotation = rotationOf(page)
+        if (rotation != 0) {
+            val matrix = Matrix().apply { postRotate(-rotation.toFloat()) }
+            val rotated = Bitmap.createBitmap(bitmap, 0, 0, stampWidth, stampHeight, matrix, true)
+            bitmap.recycle()
+            bitmap = rotated
+        }
+        val bytes = ByteArrayOutputStream().use { out ->
+            bitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+            out.toByteArray()
+        }
+        bitmap.recycle()
+        val image = Image(bytes)
+        val annotation = page.createAnnotation(PDFAnnotation.TYPE_STAMP)
+        try {
+            annotation.setIcon("ImanFill")
+            annotation.setAppearance(image)
+            annotation.setRect(Rect(left, top, right, bottom))
+            annotation.update()
+        } finally {
+            annotation.destroy()
+            image.destroy()
+        }
+    }
 
     /**
      * Writes text, notes, ticks and dates as an image drawn by Android, so Hindi, Bengali and
