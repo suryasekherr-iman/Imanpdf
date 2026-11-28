@@ -13,7 +13,7 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-enum class AnnotTool { NONE, HIGHLIGHT, DRAW, TEXT, NOTE, SIGN, CHECK, CROSS, DATE, UNDERLINE, STRIKE, ERASE }
+enum class AnnotTool { NONE, HIGHLIGHT, DRAW, FILL, TEXT, NOTE, SIGN, CHECK, CROSS, DATE, UNDERLINE, STRIKE, ERASE }
 
 class SignatureData(
     val strokes: List<List<Pair<Float, Float>>>,
@@ -28,11 +28,20 @@ data class StrokeMark(
     override val page: Int,
     val color: Int,
     val width: Float,
-    val points: List<Pair<Float, Float>>
+    val points: List<Pair<Float, Float>>,
+    val opacity: Float = 1f
 ) : Mark()
 
 /** Page-relative rectangle (0..1). */
 data class MarkRect(val left: Float, val top: Float, val right: Float, val bottom: Float)
+
+data class FillMark(
+    override val page: Int,
+    val color: Int,
+    val opacity: Float,
+    val rect: MarkRect,
+    val strokeWidth: Float
+) : Mark()
 
 data class HighlightMark(
     override val page: Int,
@@ -43,7 +52,8 @@ data class HighlightMark(
     val bottom: Float,
     val kind: Int = 0,
     /** One rectangle per selected text line; empty when the page has no selectable text. */
-    val rects: List<MarkRect> = emptyList()
+    val rects: List<MarkRect> = emptyList(),
+    val opacity: Float = 0.4f
 ) : Mark() {
     fun areas(): List<MarkRect> = rects.ifEmpty { listOf(MarkRect(left, top, right, bottom)) }
 }
@@ -55,7 +65,9 @@ data class TextMark(
     val text: String,
     val color: Int,
     val size: Float,
-    val boxed: Boolean
+    val boxed: Boolean,
+    val opacity: Float = 1f,
+    val bold: Boolean = false
 ) : Mark()
 
 data class SignMark(
@@ -64,7 +76,9 @@ data class SignMark(
     val y: Float,
     val width: Float,
     val color: Int,
-    val signature: SignatureData
+    val signature: SignatureData,
+    val opacity: Float = 1f,
+    val strokeScale: Float = 1f
 ) : Mark()
 
 private data class MarkChange(val mark: Mark, val index: Int, val added: Boolean)
@@ -79,6 +93,8 @@ class AnnotController {
     var tool by mutableStateOf(AnnotTool.NONE)
     var color by mutableIntStateOf(0xFF1E88E5.toInt())
     var strokeWidth by mutableFloatStateOf(0.004f)
+    var opacity by mutableFloatStateOf(0.4f)
+    var symbolBold by mutableStateOf(false)
     var textSize by mutableFloatStateOf(0.03f)
     var live by mutableStateOf<Mark?>(null)
     var pendingText by mutableStateOf<PendingText?>(null)
@@ -96,6 +112,7 @@ class AnnotController {
         when (newTool) {
             AnnotTool.HIGHLIGHT -> color = 0xFFFFEB3B.toInt()
             AnnotTool.DRAW -> color = 0xFF1E88E5.toInt()
+            AnnotTool.FILL -> color = 0xFFFFEB3B.toInt()
             AnnotTool.TEXT -> color = 0xFF000000.toInt()
             AnnotTool.NOTE -> color = 0xFF000000.toInt()
             AnnotTool.SIGN -> color = 0xFF1A237E.toInt()
@@ -109,6 +126,7 @@ class AnnotController {
             AnnotTool.NONE -> {
             }
         }
+        opacity = if (newTool == AnnotTool.HIGHLIGHT || newTool == AnnotTool.FILL) 0.4f else 1f
         if (newTool == AnnotTool.SIGN && signature == null) {
             needSignature = true
         }
@@ -117,11 +135,11 @@ class AnnotController {
     fun placeAt(page: Int, x: Float, y: Float) {
         when (tool) {
             AnnotTool.ERASE -> eraseAt(page, x, y)
-            AnnotTool.CHECK -> add(TextMark(page, x - 0.025f, y - 0.025f, "✓", color, 0.05f, false))
-            AnnotTool.CROSS -> add(TextMark(page, x - 0.025f, y - 0.025f, "✗", color, 0.05f, false))
+            AnnotTool.CHECK -> add(TextMark(page, x - 0.025f, y - 0.025f, "✓", color, 0.05f, false, opacity, symbolBold))
+            AnnotTool.CROSS -> add(TextMark(page, x - 0.025f, y - 0.025f, "✗", color, 0.05f, false, opacity, symbolBold))
             AnnotTool.DATE -> {
                 val today = SimpleDateFormat("dd/MM/yyyy", Locale.getDefault()).format(Date())
-                add(TextMark(page, x, y, today, color, textSize, false))
+                add(TextMark(page, x, y, today, color, textSize, false, opacity, symbolBold))
             }
             AnnotTool.SIGN -> {
                 val sig = signature
@@ -135,7 +153,9 @@ class AnnotController {
                             (y - 0.04f).coerceAtLeast(0f),
                             0.3f,
                             color,
-                            sig
+                            sig,
+                            opacity,
+                            strokeWidth / 0.004f
                         )
                     )
                 }
@@ -200,6 +220,8 @@ class AnnotController {
             is StrokeMark -> mark.points.indices.any { i ->
                 nearSegment(x, y, mark.points[i], mark.points[maxOf(i - 1, 0)], tol)
             }
+            is FillMark -> x >= mark.rect.left - tol && x <= mark.rect.right + tol &&
+                y >= mark.rect.top - tol && y <= mark.rect.bottom + tol
             is HighlightMark -> mark.areas().any {
                 x >= it.left - tol && x <= it.right + tol &&
                     y >= it.top - tol && y <= it.bottom + tol
@@ -257,6 +279,7 @@ object MarkPainter {
         when (mark) {
             is StrokeMark -> drawStroke(canvas, width, height, mark)
             is HighlightMark -> drawHighlight(canvas, width, height, mark)
+            is FillMark -> drawFill(canvas, width, height, mark)
             is TextMark -> drawText(canvas, width, height, mark)
             is SignMark -> drawSign(canvas, width, height, mark)
         }
@@ -265,6 +288,7 @@ object MarkPainter {
     private fun drawStroke(canvas: Canvas, width: Float, height: Float, mark: StrokeMark) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         paint.color = mark.color
+        paint.alpha = (255f * mark.opacity).toInt().coerceIn(0, 255)
         paint.strokeWidth = mark.width * width
         paint.strokeCap = Paint.Cap.ROUND
         paint.strokeJoin = Paint.Join.ROUND
@@ -291,6 +315,7 @@ object MarkPainter {
     private fun drawHighlight(canvas: Canvas, width: Float, height: Float, mark: HighlightMark) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         paint.color = mark.color
+        paint.alpha = (255f * mark.opacity).toInt().coerceIn(0, 255)
         if (mark.kind != 0) {
             paint.style = Paint.Style.STROKE
             paint.strokeWidth = maxOf(3f, 0.003f * width)
@@ -305,7 +330,6 @@ object MarkPainter {
             }
             return
         }
-        paint.alpha = 100
         paint.style = Paint.Style.FILL
         mark.areas().forEach { area ->
             canvas.drawRect(
@@ -318,10 +342,22 @@ object MarkPainter {
         }
     }
 
+    private fun drawFill(canvas: Canvas, width: Float, height: Float, mark: FillMark) {
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = mark.color
+            alpha = (255f * mark.opacity).toInt().coerceIn(0, 255)
+            style = Paint.Style.FILL
+        }
+        canvas.drawRect(mark.rect.left * width, mark.rect.top * height,
+            mark.rect.right * width, mark.rect.bottom * height, paint)
+    }
+
     private fun drawText(canvas: Canvas, width: Float, height: Float, mark: TextMark) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         paint.textSize = mark.size * width
         paint.color = mark.color
+        paint.alpha = (255f * mark.opacity).toInt().coerceIn(0, 255)
+        paint.typeface = if (mark.bold) android.graphics.Typeface.DEFAULT_BOLD else android.graphics.Typeface.DEFAULT
         val lines = mark.text.split("\n")
         val metrics = paint.fontMetrics
         val lineHeight = metrics.descent - metrics.ascent
@@ -357,7 +393,8 @@ object MarkPainter {
         val top = mark.y * height
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         paint.color = mark.color
-        paint.strokeWidth = boxWidth * 0.015f
+        paint.alpha = (255f * mark.opacity).toInt().coerceIn(0, 255)
+        paint.strokeWidth = boxWidth * 0.015f * mark.strokeScale
         paint.strokeCap = Paint.Cap.ROUND
         paint.strokeJoin = Paint.Join.ROUND
         mark.signature.strokes.forEach { stroke ->
