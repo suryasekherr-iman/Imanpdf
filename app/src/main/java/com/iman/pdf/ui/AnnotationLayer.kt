@@ -96,7 +96,8 @@ fun AnnotationLayer(
                 }
 
                 AnnotTool.FILL -> {
-                    fun fillMark(start: Offset, end: Offset): FillMark {
+                    var start = Offset.Zero
+                    fun fillMark(end: Offset): FillMark {
                         val left = minOf(start.x, end.x) / w
                         val top = minOf(start.y, end.y) / h
                         val right = maxOf(start.x, end.x) / w
@@ -105,13 +106,13 @@ fun AnnotationLayer(
                             MarkRect(left, top, right, bottom), annot.strokeWidth)
                     }
                     detectDragGestures(
-                        onDragStart = { start -> annot.live = fillMark(start, start) },
+                        onDragStart = { point ->
+                            start = point
+                            annot.live = fillMark(point)
+                        },
                         onDrag = { change, _ ->
                             change.consume()
-                            val start = (annot.live as? FillMark)?.rect?.let {
-                                Offset(it.left * w, it.top * h)
-                            } ?: change.position
-                            annot.live = fillMark(start, change.position)
+                            annot.live = fillMark(change.position)
                         },
                         onDragEnd = { (annot.live as? FillMark)?.let { annot.add(it) }; annot.live = null },
                         onDragCancel = { annot.live = null }
