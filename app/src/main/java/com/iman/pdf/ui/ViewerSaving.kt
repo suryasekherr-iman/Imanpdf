@@ -26,6 +26,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.iman.pdf.annot.AnnotBake
 import com.iman.pdf.annot.AnnotController
+import com.iman.pdf.annot.MarkupEdit
+import com.iman.pdf.annot.SavedMarkup
 import com.iman.pdf.pdf.PdfActions
 import com.iman.pdf.pdf.PdfEngine
 import kotlinx.coroutines.CoroutineScope
@@ -109,6 +111,23 @@ internal class ViewerSaving(
             markChanged()
         }
         return replaced
+    }
+
+    /** Changes or deletes a mark that is already inside the working copy. */
+    fun editSaved(old: SavedMarkup, new: SavedMarkup?) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            val edited = MarkupEdit.apply(context, engine.file, old, new)
+            val ok = edited != null && withContext(Dispatchers.IO) { engine.replaceWith(edited) }
+            edited?.delete()
+            busy = false
+            if (ok) {
+                markChanged()
+            } else {
+                Toast.makeText(context, "Could not change this mark.", Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     fun save(overwrite: Boolean) {

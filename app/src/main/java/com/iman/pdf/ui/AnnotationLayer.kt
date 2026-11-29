@@ -1,5 +1,21 @@
 package com.iman.pdf.ui
 
+import android.widget.Toast
+import androidx.compose.ui.geometry.Size
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.unit.IntSize
+import androidx.compose.ui.unit.dp
+import com.iman.pdf.annot.Pick
+import com.iman.pdf.annot.SavedMarkup
+import com.iman.pdf.pdf.TextArea
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -34,31 +50,43 @@ import com.iman.pdf.pdf.TextSelection
 import kotlinx.coroutines.launch
 
 private const val MIN_HIGHLIGHT_HEIGHT = 0.016f
+private const val TAP_SLACK = 0.006f
+private val SELECTION_COLOR = Color(0xFF1473E6)
+private val HANDLE_RADIUS = 9.dp
+private val HANDLE_REACH = 28.dp
 
 @Composable
 fun AnnotationLayer(
     page: Int,
     annot: AnnotController,
     modifier: Modifier = Modifier,
-    loadText: suspend (Int) -> List<List<TextGlyph>> = { emptyList() }
+    loadText: suspend (Int) -> List<List<TextGlyph>> = { emptyList() },
+    loadSaved: suspend (Int) -> List<SavedMarkup> = { emptyList() },
+    revision: Int = 0,
+    darkPage: Boolean = false
 ) {
     val marks = annot.marks.filter { it.page == page }
     val live = annot.live?.takeIf { it.page == page }
     val tool = annot.tool
 
-    // Text layout of this page, loaded only while a text marking tool is active.
-    val textTool = tool == AnnotTool.HIGHLIGHT || tool == AnnotTool.UNDERLINE ||
-        tool == AnnotTool.STRIKE
     var textLines by remember(page) { mutableStateOf<List<List<TextGlyph>>>(emptyList()) }
-    LaunchedEffect(page, textTool) {
-        if (textTool) textLines = loadText(page)
-    }
+    LaunchedEffect(page, revision) { textLines = loadText(page) }
+    var saved by remember(page) { mutableStateOf<List<SavedMarkup>>(emptyList()) }
+    LaunchedEffect(page, revision) { saved = loadSaved(page) }
     val currentLines by rememberUpdatedState(textLines)
     val currentLoadText by rememberUpdatedState(loadText)
+    val currentSaved by rememberUpdatedState(saved)
     val scope = rememberCoroutineScope()
+    var layerSize by remember { mutableStateOf(IntSize.Zero) }
+
+    // Scanned pages with no text and no marks stay untouched, so OCR text can be selected.
+    val interactive = textLines.any { it.isNotEmpty() } || saved.isNotEmpty() ||
+        marks.any { it is HighlightMark }
 
     val gestureModifier = if (tool == AnnotTool.NONE) {
-        Modifier
+        if (!interactive) Modifier else Modifier.pointerInput(page) {
+            selectionGestures(page, annot, { currentLines }, { currentSaved })
+        }
     } else {
         Modifier.pointerInput(tool, annot.color, annot.opacity, annot.strokeWidth, annot.textSize) {
             val w = size.width.toFloat().coerceAtLeast(1f)
@@ -152,7 +180,20 @@ fun AnnotationLayer(
                         val down = awaitFirstDown(requireUnconsumed = false)
                         val first = awaitTouchSlopOrCancellation(down.id) { change, _ ->
                             change.consume()
-                        } ?: return@awaitEachGesture
+                        }
+                        if (first == null) {
+                            // A tap: open the menu of the mark under the finger, or close it.
+                            val up = currentEvent.changes.firstOrNull { it.id == down.id }
+                            if (up != null && !up.pressed) {
+                                annot.pick = markAt(
+                                    page, annot, currentSaved,
+                                    down.position.x / size.width, down.position.y / size.height
+                                )
+                                up.consume()
+                            }
+                            return@awaitEachGesture
+                        }
+                        annot.pick = null
                         var end = first.position
                         annot.live = markFor(down.position, end, currentLines)
                         val completed = drag(first.id) { change ->
@@ -181,7 +222,15 @@ fun AnnotationLayer(
                 else -> {
                     detectTapGestures(
                         onTap = { position ->
-                            annot.placeAt(page, position.x / w, position.y / h)
+                            val x = position.x / size.width
+                            val y = position.y / size.height
+                            if (tool == AnnotTool.ERASE) {
+                                if (!annot.eraseAt(page, x, y)) {
+                                    savedAt(currentSaved, x, y)?.let { annot.delete(Pick.Saved(it)) }
+                                }
+                            } else {
+                                annot.placeAt(page, x, y)
+                            }
                         }
                     )
                 }
@@ -189,11 +238,262 @@ fun AnnotationLayer(
         }
     }
 
-    Box(modifier = modifier.then(gestureModifier)) {
+    Box(modifier = modifier.onSizeChanged { layerSize = it }.then(gestureModifier)) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             drawIntoCanvas { canvas ->
-                MarkPainter.draw(canvas.nativeCanvas, size.width, size.height, marks, live)
+                MarkPainter.draw(canvas.nativeCanvas, size.width, size.height, marks, live, darkPage)
             }
+            val pick = annot.pick?.takeIf { it.page == page } ?: return@Canvas
+            val areas = pickAreas(pick, textLines)
+            if (pick is Pick.Text) {
+                areas.forEach {
+                    drawRect(
+                        SELECTION_COLOR.copy(alpha = 0.3f),
+                        Offset(it.left * size.width, it.top * size.height),
+                        Size((it.right - it.left) * size.width, (it.bottom - it.top) * size.height)
+                    )
+                }
+                val radius = HANDLE_RADIUS.toPx() / annot.viewScale
+                selectionHandles(areas, size.width, size.height, radius)?.let { (start, end) ->
+                    listOf(start, end).forEach { centre ->
+                        drawLine(
+                            SELECTION_COLOR,
+                            Offset(centre.x, centre.y - radius * 2f),
+                            centre,
+                            strokeWidth = radius / 3f
+                        )
+                        drawCircle(SELECTION_COLOR, radius, centre)
+                    }
+                }
+            } else {
+                areas.forEach {
+                    drawRect(
+                        SELECTION_COLOR,
+                        Offset(it.left * size.width, it.top * size.height),
+                        Size((it.right - it.left) * size.width, (it.bottom - it.top) * size.height),
+                        style = Stroke(1.5.dp.toPx() / annot.viewScale)
+                    )
+                }
+            }
+        }
+        PickMenu(page, annot, textLines, layerSize)
+    }
+}
+
+/** The floating menu for whatever is picked on this page. */
+@Composable
+private fun PickMenu(
+    page: Int,
+    annot: AnnotController,
+    lines: List<List<TextGlyph>>,
+    layer: IntSize
+) {
+    val pick = annot.pick?.takeIf { it.page == page } ?: return
+    if (annot.draggingSelection || annot.noteFor != null) return
+    val areas = pickAreas(pick, lines)
+    if (areas.isEmpty() || layer.width == 0) return
+    val clipboard = LocalClipboardManager.current
+    val context = LocalContext.current
+    val top = areas.minOf { it.top }
+    val bottom = areas.maxOf { it.bottom }
+    val centre = (areas.first().left + areas.first().right) / 2f
+    val below = (bottom - top) * layer.height * annot.viewScale +
+        with(LocalDensity.current) { 40.dp.toPx() }
+
+    fun copy(text: String) {
+        if (text.isBlank()) {
+            Toast.makeText(context, "No text to copy.", Toast.LENGTH_SHORT).show()
+        } else {
+            clipboard.setText(AnnotatedString(text))
+            Toast.makeText(context, "Copied.", Toast.LENGTH_SHORT).show()
+        }
+        annot.pick = null
+    }
+
+    fun copyUnder() = copy(
+        TextSelection.textIn(lines, areas.map { TextArea(it.left, it.top, it.right, it.bottom) })
+    )
+
+    FloatingMarkMenu(centre * layer.width, top * layer.height, below) {
+        when (pick) {
+            is Pick.Text -> SelectionMenu(
+                onMark = { kind -> annot.addFromSelection(page, kind, areas) },
+                onCopy = { copy(TextSelection.text(lines, pick.from, pick.to)) }
+            )
+            is Pick.Pending -> ExistingMarkMenu(
+                kind = pick.mark.kind,
+                color = pick.mark.color,
+                opacity = pick.mark.opacity,
+                hasNote = pick.mark.note.isNotBlank(),
+                onColor = { annot.restyle(pick, newColor = it) },
+                onOpacity = { annot.restyle(pick, newOpacity = it) },
+                onNote = { annot.noteFor = pick },
+                onCopy = { copyUnder() },
+                onDelete = { annot.delete(pick) }
+            )
+            is Pick.Saved -> ExistingMarkMenu(
+                kind = pick.markup.kind,
+                color = pick.markup.color,
+                opacity = pick.markup.opacity,
+                hasNote = pick.markup.note.isNotBlank(),
+                onColor = { annot.restyle(pick, newColor = it) },
+                onOpacity = { annot.restyle(pick, newOpacity = it) },
+                onNote = { annot.noteFor = pick },
+                onCopy = { copyUnder() },
+                onDelete = { annot.delete(pick) }
+            )
+        }
+    }
+}
+
+private fun pickAreas(pick: Pick, lines: List<List<TextGlyph>>): List<MarkRect> = when (pick) {
+    is Pick.Text -> TextSelection.areas(lines, pick.from, pick.to).map {
+        MarkRect(it.left, it.top, it.right, it.bottom)
+    }
+    is Pick.Pending -> pick.mark.areas()
+    is Pick.Saved -> pick.markup.areas
+}
+
+/** Centres of the start and end drag handles, in pixels. */
+private fun selectionHandles(
+    areas: List<MarkRect>,
+    width: Float,
+    height: Float,
+    radius: Float
+): Pair<Offset, Offset>? {
+    val first = areas.firstOrNull() ?: return null
+    val last = areas.last()
+    return Offset(first.left * width, first.bottom * height + radius) to
+        Offset(last.right * width, last.bottom * height + radius)
+}
+
+private fun contains(areas: List<MarkRect>, x: Float, y: Float): Boolean = areas.any {
+    x >= it.left - TAP_SLACK && x <= it.right + TAP_SLACK &&
+        y >= it.top - TAP_SLACK && y <= it.bottom + TAP_SLACK
+}
+
+private fun savedAt(saved: List<SavedMarkup>, x: Float, y: Float): SavedMarkup? =
+    saved.lastOrNull { contains(it.areas, x, y) }
+
+/** The topmost text mark under (x, y): unsaved marks first, then marks inside the PDF. */
+private fun markAt(
+    page: Int,
+    annot: AnnotController,
+    saved: List<SavedMarkup>,
+    x: Float,
+    y: Float
+): Pick? {
+    val pending = annot.marks.filterIsInstance<HighlightMark>()
+        .lastOrNull { it.page == page && contains(it.areas(), x, y) }
+    if (pending != null) return Pick.Pending(pending)
+    return savedAt(saved, x, y)?.let { Pick.Saved(it) }
+}
+
+/**
+ * Reading mode: long press selects a word (drag on to extend), the two handles adjust the
+ * selection, and a tap on a mark opens its menu. Other touches are left to the viewer.
+ */
+private suspend fun PointerInputScope.selectionGestures(
+    page: Int,
+    annot: AnnotController,
+    lines: () -> List<List<TextGlyph>>,
+    saved: () -> List<SavedMarkup>
+) {
+    awaitEachGesture {
+        val down = awaitFirstDown(requireUnconsumed = false)
+        val width = size.width.toFloat().coerceAtLeast(1f)
+        val height = size.height.toFloat().coerceAtLeast(1f)
+
+        val selected = (annot.pick as? Pick.Text)?.takeIf { it.page == page }
+        if (selected != null) {
+            val radius = HANDLE_RADIUS.toPx() / annot.viewScale
+            val reach = HANDLE_REACH.toPx() / annot.viewScale
+            val areas = pickAreas(selected, lines())
+            val handles = selectionHandles(areas, width, height, radius)
+            if (handles != null) {
+                val toStart = (down.position - handles.first).getDistance()
+                val toEnd = (down.position - handles.second).getDistance()
+                if (minOf(toStart, toEnd) <= reach) {
+                    val movingStart = toStart < toEnd
+                    val area = if (movingStart) areas.first() else areas.last()
+                    // Keeps the selected point on the text line, above the finger.
+                    val grab = Offset(
+                        (if (movingStart) area.left else area.right) * width,
+                        (area.top + area.bottom) / 2f * height
+                    ) - down.position
+                    val fixed = if (movingStart) selected.to else selected.from
+                    down.consume()
+                    annot.draggingSelection = true
+                    try {
+                        drag(down.id) { change ->
+                            change.consume()
+                            val point = change.position + grab
+                            TextSelection.positionAt(lines(), point.x / width, point.y / height)
+                                ?.let { moved ->
+                                    annot.pick = Pick.Text(page, minOf(moved, fixed), maxOf(moved, fixed))
+                                }
+                        }
+                    } finally {
+                        annot.draggingSelection = false
+                    }
+                    return@awaitEachGesture
+                }
+            }
+        }
+
+        var tap: PointerInputChange? = null
+        var cancelled = false
+        withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) {
+            while (tap == null && !cancelled) {
+                val event = awaitPointerEvent()
+                val change = event.changes.firstOrNull { it.id == down.id }
+                if (change == null || event.changes.size > 1 || change.isConsumed ||
+                    (change.position - down.position).getDistance() > viewConfiguration.touchSlop
+                ) {
+                    cancelled = true
+                } else if (!change.pressed) {
+                    tap = change
+                }
+            }
+        }
+        if (cancelled) return@awaitEachGesture
+
+        val x = down.position.x / width
+        val y = down.position.y / height
+        val up = tap
+        if (up != null) {
+            val hit = markAt(page, annot, saved(), x, y)
+            if (hit != null || annot.pick != null) {
+                up.consume()
+                annot.pick = hit
+            }
+            return@awaitEachGesture
+        }
+
+        // Long press.
+        val word = TextSelection.wordAt(lines(), x, y) ?: return@awaitEachGesture
+        annot.pick = Pick.Text(page, word.first, word.second)
+        annot.draggingSelection = true
+        try {
+            var extending = false
+            do {
+                val event = awaitPointerEvent()
+                val change = event.changes.firstOrNull { it.id == down.id }
+                event.changes.forEach { it.consume() }
+                if (change != null && change.pressed) {
+                    if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                        extending = true
+                    }
+                    if (extending) {
+                        TextSelection.positionAt(lines(), change.position.x / width, change.position.y / height)
+                            ?.let {
+                                annot.pick = Pick.Text(page, minOf(word.first, it), maxOf(word.second, it))
+                            }
+                    }
+                }
+            } while (change != null && change.pressed)
+        } finally {
+            annot.draggingSelection = false
         }
     }
 }

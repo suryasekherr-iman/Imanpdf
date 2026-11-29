@@ -77,6 +77,8 @@ fun ViewerScreen(
 
     val currentPage by remember { derivedStateOf { listState.firstVisibleItemIndex } }
 
+    ViewerMarkup(annot, saving) { if (!reading.panelOpen) annotOpen = true }
+
     val openLiquid = {
         reading.stop()
         liquidOpen = true
@@ -121,7 +123,9 @@ fun ViewerScreen(
 
     BackHandler(
         onBack = {
-            if (search.open) {
+            if (annot.pick != null) {
+                annot.pick = null
+            } else if (search.open) {
                 search.close()
             } else if (annotOpen && annot.marks.isEmpty()) {
                 annot.select(AnnotTool.NONE)
@@ -184,7 +188,7 @@ fun ViewerScreen(
                     )
                     .zoomGestures(
                         zoom, listState, scope,
-                        panEnabled = { annot.tool == AnnotTool.NONE },
+                        panEnabled = { annot.tool == AnnotTool.NONE && !annot.draggingSelection },
                         doubleTapEnabled = { annot.tool == AnnotTool.NONE },
                         onTap = {
                             if (annot.tool == AnnotTool.NONE && !search.open) {
