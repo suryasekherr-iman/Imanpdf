@@ -233,22 +233,22 @@ fun AnnotationLayer(
                         // Wait for the next pointer event without consuming it. Its event
                         // timestamp tells us whether the finger stayed down for 150 ms.
                         // Short taps/drags remain available to the PDF viewer's tap/pan/zoom.
-                        val activationChange: PointerInputChange? = awaitPointerEventScope {
-                            while (true) {
-                                val event = awaitPointerEvent(PointerEventPass.Main)
-                                val change = event.changes.firstOrNull { it.id == down.id }
-                                    ?: return@awaitPointerEventScope null
+                        var activationChange: PointerInputChange? = null
+                        var waitingForActivation = true
+                        while (waitingForActivation) {
+                            val event = awaitPointerEvent(PointerEventPass.Main)
+                            val change = event.changes.firstOrNull { it.id == down.id }
+                            if (change == null) {
+                                waitingForActivation = false
+                            } else {
                                 val elapsed = change.uptimeMillis - down.uptimeMillis
                                 val moved = (change.position - down.position).getDistance() >
                                     viewConfiguration.touchSlop
-                                if (!change.pressed) {
-                                    return@awaitPointerEventScope if (elapsed >= 150L) change else null
-                                }
-                                if (moved) {
-                                    return@awaitPointerEventScope if (elapsed >= 150L) change else null
+                                if (!change.pressed || moved) {
+                                    if (elapsed >= 150L) activationChange = change
+                                    waitingForActivation = false
                                 }
                             }
-                            null
                         }
                         if (activationChange == null) return@awaitEachGesture
 
