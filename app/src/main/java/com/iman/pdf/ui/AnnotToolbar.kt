@@ -34,6 +34,8 @@ import androidx.compose.material.icons.outlined.Save
 import androidx.compose.material.icons.outlined.StickyNote2
 import androidx.compose.material.icons.outlined.TextFields
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Surface
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.IconButtonDefaults
@@ -55,6 +57,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.text.input.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
 import com.iman.pdf.annot.AnnotController
 import com.iman.pdf.annot.AnnotTool
 import com.iman.pdf.annot.SignatureStore
@@ -87,6 +91,8 @@ fun AnnotToolbar(
     var confirmClose by remember { mutableStateOf(false) }
     var symbolsOpen by remember { mutableStateOf(false) }
     var typed by remember { mutableStateOf("") }
+    var customColorOpen by remember { mutableStateOf(false) }
+    var customHex by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         if (annot.signature == null) {
@@ -198,7 +204,16 @@ fun AnnotToolbar(
 
         if (annot.tool != AnnotTool.NONE && annot.tool != AnnotTool.ERASE) {
             Column(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
-                Text("Color", style = MaterialTheme.typography.labelMedium)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("Color", style = MaterialTheme.typography.labelMedium)
+                    Text("#" + "%06X".format(0xFFFFFF and annot.color),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
                 val textTool = annot.tool == AnnotTool.HIGHLIGHT ||
                     annot.tool == AnnotTool.UNDERLINE || annot.tool == AnnotTool.STRIKE
                 palette.chunked(if (textTool) palette.size else 6).forEach { colorRow ->
@@ -206,13 +221,13 @@ fun AnnotToolbar(
                         modifier = Modifier.fillMaxWidth()
                             .then(if (textTool) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
                             .padding(vertical = 3.dp),
-                        horizontalArrangement = if (textTool) Arrangement.spacedBy(12.dp)
+                        horizontalArrangement = if (textTool) Arrangement.spacedBy(10.dp)
                             else Arrangement.SpaceEvenly
                     ) {
                         colorRow.forEach { argb ->
                             val chosen = annot.color == argb
                             Box(
-                                modifier = Modifier.size(30.dp).clip(CircleShape)
+                                modifier = Modifier.size(32.dp).clip(CircleShape)
                                     .background(Color(argb))
                                     .border(
                                         width = if (chosen) 3.dp else 1.dp,
@@ -225,12 +240,52 @@ fun AnnotToolbar(
                         }
                     }
                 }
-                Text("Opacity", style = MaterialTheme.typography.labelMedium)
-                Slider(
-                    value = annot.opacity.coerceIn(0.05f, 1f),
-                    onValueChange = { annot.opacity = it },
-                    valueRange = 0.05f..1f
-                )
+                OutlinedButton(
+                    onClick = {
+                        customHex = "%06X".format(0xFFFFFF and annot.color)
+                        customColorOpen = true
+                    },
+                    modifier = Modifier.padding(top = 3.dp)
+                ) {
+                    Box(
+                        modifier = Modifier.size(18.dp).clip(CircleShape)
+                            .background(Color(annot.color))
+                            .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                    )
+                    Text("  Custom color")
+                }
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text("Opacity", style = MaterialTheme.typography.labelLarge)
+                            Text((annot.opacity.coerceIn(0.05f, 1f) * 100).toInt().toString() + "%",
+                                style = MaterialTheme.typography.labelLarge,
+                                color = MaterialTheme.colorScheme.primary)
+                        }
+                        Slider(
+                            value = annot.opacity.coerceIn(0.05f, 1f),
+                            onValueChange = { annot.opacity = it },
+                            valueRange = 0.05f..1f
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("Light", style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("Solid", style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
+                }
             }
         }
 
@@ -316,6 +371,54 @@ fun AnnotToolbar(
         }
     }
 
+
+    if (customColorOpen) {
+        AlertDialog(
+            onDismissRequest = { customColorOpen = false },
+            title = { Text("Custom color") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier.size(38.dp).clip(CircleShape)
+                                .background(Color(annot.color))
+                                .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                        )
+                        Text("  Preview", style = MaterialTheme.typography.bodyMedium)
+                    }
+                    OutlinedTextField(
+                        value = customHex,
+                        onValueChange = { value ->
+                            customHex = value.filter {
+                                it.isDigit() || it.lowercaseChar() in 'a'..'f'
+                            }.take(6).uppercase()
+                        },
+                        label = { Text("HEX color") },
+                        prefix = { Text("#") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii)
+                    )
+                    Text("Enter 6 characters, for example 1473E6",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    enabled = customHex.length == 6,
+                    onClick = {
+                        customHex.toLongOrNull(16)?.let {
+                            annot.color = (0xFF000000L or it).toInt()
+                        }
+                        customColorOpen = false
+                    }
+                ) { Text("Apply") }
+            },
+            dismissButton = {
+                TextButton(onClick = { customColorOpen = false }) { Text("Cancel") }
+            }
+        )
+    }
     if (annot.needSignature) {
         SignaturePadDialog(
             onSave = { data ->
