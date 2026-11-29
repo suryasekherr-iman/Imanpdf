@@ -58,7 +58,7 @@ object Comments {
             is HighlightMark -> CommentItem(
                 mark.page,
                 when (mark.kind) { 1 -> "Underline"; 2 -> "Strikethrough"; else -> "Highlight" },
-                "",
+                mark.note,
                 false
             )
             is FillMark -> CommentItem(mark.page, "Fill", "", false)

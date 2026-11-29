@@ -199,10 +199,15 @@ fun AnnotToolbar(
         if (annot.tool != AnnotTool.NONE && annot.tool != AnnotTool.ERASE) {
             Column(modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
                 Text("Color", style = MaterialTheme.typography.labelMedium)
-                palette.chunked(6).forEach { colorRow ->
+                val textTool = annot.tool == AnnotTool.HIGHLIGHT ||
+                    annot.tool == AnnotTool.UNDERLINE || annot.tool == AnnotTool.STRIKE
+                palette.chunked(if (textTool) palette.size else 6).forEach { colorRow ->
                     Row(
-                        modifier = Modifier.fillMaxWidth().padding(vertical = 3.dp),
-                        horizontalArrangement = Arrangement.SpaceEvenly
+                        modifier = Modifier.fillMaxWidth()
+                            .then(if (textTool) Modifier.horizontalScroll(rememberScrollState()) else Modifier)
+                            .padding(vertical = 3.dp),
+                        horizontalArrangement = if (textTool) Arrangement.spacedBy(12.dp)
+                            else Arrangement.SpaceEvenly
                     ) {
                         colorRow.forEach { argb ->
                             val chosen = annot.color == argb
@@ -252,7 +257,7 @@ fun AnnotToolbar(
 
         if (annot.tool == AnnotTool.ERASE) {
             Text(
-                "Tap an unsaved mark to erase it",
+                "Tap a mark to erase it",
                 style = MaterialTheme.typography.labelMedium,
                 modifier = Modifier.padding(bottom = 4.dp)
             )

@@ -61,6 +61,7 @@ internal fun ViewerPages(
     }
     val renderWidth = minOf((screenWidthPx * 1.2f * renderScale).toInt(), MAX_RENDER_WIDTH)
     val drawing = annot.tool != com.iman.pdf.annot.AnnotTool.NONE
+    androidx.compose.runtime.SideEffect { annot.viewScale = scale }
 
     val snapFling = androidx.compose.foundation.gestures.snapping
         .rememberSnapFlingBehavior(listState)

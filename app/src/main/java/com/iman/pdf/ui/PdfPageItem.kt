@@ -172,7 +172,10 @@ fun PdfPageItem(
                 page = index,
                 annot = annot,
                 modifier = Modifier.fillMaxSize(),
-                loadText = { withContext(Dispatchers.IO) { engine.textGlyphLines(it) } }
+                loadText = { withContext(Dispatchers.IO) { engine.textGlyphLines(it) } },
+                loadSaved = { withContext(Dispatchers.IO) { engine.savedMarkups(it) } },
+                revision = annotationRevision,
+                darkPage = nightMode
             )
         }
     }

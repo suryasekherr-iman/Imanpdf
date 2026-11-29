@@ -23,7 +23,65 @@ object TextSelection {
     /** Vertical distance counts more than horizontal, so a drag into a margin stays on its line. */
     private const val VERTICAL_WEIGHT = 4f
 
-    private class Position(val line: Int, val glyph: Int)
+    /** A glyph of the page: line number and index in that line, ordered in reading order. */
+    data class Position(val line: Int, val glyph: Int) : Comparable<Position> {
+        override fun compareTo(other: Position): Int =
+            if (line != other.line) line - other.line else glyph - other.glyph
+    }
+
+    /** The word at (x, y), or null when there is no text close to that point. */
+    fun wordAt(lines: List<List<TextGlyph>>, x: Float, y: Float): Pair<Position, Position>? {
+        val boxes = lines.map { bounds(it) }
+        val index = nearestLine(boxes, x, y) ?: return null
+        val box = boxes[index] ?: return null
+        val reach = (box.bottom - box.top) * START_REACH
+        if (gap(x, box.left, box.right) > reach || gap(y, box.top, box.bottom) > reach) return null
+        val glyph = nearestGlyph(lines[index], x)
+        return Position(index, wordStart(lines[index], glyph)) to
+            Position(index, wordEnd(lines[index], glyph))
+    }
+
+    /** The glyph closest to (x, y). */
+    fun positionAt(lines: List<List<TextGlyph>>, x: Float, y: Float): Position? {
+        val index = nearestLine(lines.map { bounds(it) }, x, y) ?: return null
+        return Position(index, nearestGlyph(lines[index], x))
+    }
+
+    /** One area per line from [from] to [to], both included. */
+    fun areas(lines: List<List<TextGlyph>>, from: Position, to: Position): List<TextArea> =
+        (from.line..to.line).mapNotNull { index ->
+            val line = lines.getOrNull(index) ?: return@mapNotNull null
+            val begin = if (index == from.line) from.glyph else 0
+            val end = if (index == to.line) minOf(to.glyph, line.lastIndex) else line.lastIndex
+            if (begin > end) {
+                null
+            } else {
+                bounds(line.subList(begin, end + 1).filterNot { isSpace(it) })
+            }
+        }
+
+    fun text(lines: List<List<TextGlyph>>, from: Position, to: Position): String =
+        (from.line..to.line).joinToString("\n") { index ->
+            val line = lines.getOrNull(index).orEmpty()
+            val begin = if (index == from.line) from.glyph else 0
+            val end = if (index == to.line) minOf(to.glyph, line.lastIndex) else line.lastIndex
+            buildString {
+                for (i in begin..end) appendCodePoint(line[i].code)
+            }.trim()
+        }.trim()
+
+    /** The text lying under [areas] (used to copy an existing highlight). */
+    fun textIn(lines: List<List<TextGlyph>>, areas: List<TextArea>): String =
+        lines.mapNotNull { line ->
+            val inside = line.filter { glyph ->
+                val x = (glyph.left + glyph.right) / 2f
+                val y = (glyph.top + glyph.bottom) / 2f
+                areas.any { x >= it.left && x <= it.right && y >= it.top && y <= it.bottom }
+            }
+            if (inside.isEmpty()) null else buildString {
+                inside.forEach { appendCodePoint(it.code) }
+            }.trim()
+        }.joinToString("\n")
 
     /** One area per selected line; empty when the drag did not start on or near text. */
     fun select(
@@ -46,22 +104,13 @@ object TextSelection {
 
         var first = Position(anchor, nearestGlyph(lines[anchor], startX))
         var last = Position(focus, nearestGlyph(lines[focus], endX))
-        if (first.line > last.line || (first.line == last.line && first.glyph > last.glyph)) {
+        if (first > last) {
             first = last.also { last = first }
         }
 
-        val from = wordStart(lines[first.line], first.glyph)
-        val to = wordEnd(lines[last.line], last.glyph)
-        return (first.line..last.line).mapNotNull { index ->
-            val line = lines[index]
-            val begin = if (index == first.line) from else 0
-            val end = if (index == last.line) to else line.lastIndex
-            if (begin > end) {
-                null
-            } else {
-                bounds(line.subList(begin, end + 1).filterNot { isSpace(it) })
-            }
-        }
+        val from = Position(first.line, wordStart(lines[first.line], first.glyph))
+        val to = Position(last.line, wordEnd(lines[last.line], last.glyph))
+        return areas(lines, from, to)
     }
 
     private fun isSpace(glyph: TextGlyph): Boolean =

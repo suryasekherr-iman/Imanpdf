@@ -5,11 +5,15 @@ import android.graphics.RectF
 import com.artifex.mupdf.fitz.ColorSpace
 import com.artifex.mupdf.fitz.Document
 import com.artifex.mupdf.fitz.Matrix
+import com.artifex.mupdf.fitz.PDFAnnotation
 import com.artifex.mupdf.fitz.PDFDocument
 import com.artifex.mupdf.fitz.PDFPage
 import com.artifex.mupdf.fitz.PDFWidget
 import com.artifex.mupdf.fitz.Rect
 import com.artifex.mupdf.fitz.Pixmap
+import com.iman.pdf.annot.MarkRect
+import com.iman.pdf.annot.SavedMarkup
+import com.iman.pdf.annot.defaultMarkColor
 import com.iman.pdf.pdf.TextGlyph
 import java.io.File
 
@@ -221,6 +225,63 @@ class MuPdfEngine {
                 } finally { text.destroy() }
             } finally { page.destroy() }
         } catch (e: Exception) { com.iman.pdf.logSwallowed("MuPdfEngine:glyphs", e); emptyList() }
+    }
+
+    /** Highlights, underlines and strikethroughs already written on one page. */
+    @Synchronized
+    fun savedMarkups(index: Int): List<SavedMarkup> {
+        val doc = document ?: return emptyList()
+        if (index !in 0 until cachedPageCount) return emptyList()
+        var page: PDFPage? = null
+        return try {
+            val loaded = doc.loadPage(index) as? PDFPage ?: return emptyList()
+            page = loaded
+            val bounds = loaded.bounds
+            val width = (bounds.x1 - bounds.x0).coerceAtLeast(1f)
+            val height = (bounds.y1 - bounds.y0).coerceAtLeast(1f)
+            loaded.annotations.orEmpty().toList().mapIndexedNotNull { position, annotation ->
+                val kind = when (annotation.type) {
+                    PDFAnnotation.TYPE_HIGHLIGHT -> 0
+                    PDFAnnotation.TYPE_UNDERLINE -> 1
+                    PDFAnnotation.TYPE_STRIKE_OUT -> 2
+                    else -> return@mapIndexedNotNull null
+                }
+                val areas = annotation.quadPoints.orEmpty().map { quad ->
+                    val rect = quad.toRect()
+                    MarkRect(
+                        (rect.x0 - bounds.x0) / width,
+                        (rect.y0 - bounds.y0) / height,
+                        (rect.x1 - bounds.x0) / width,
+                        (rect.y1 - bounds.y0) / height
+                    )
+                }
+                if (areas.isEmpty()) return@mapIndexedNotNull null
+                SavedMarkup(
+                    index, position, kind, areas,
+                    argb(annotation.color, kind),
+                    annotation.opacity,
+                    annotation.contents.orEmpty()
+                )
+            }
+        } catch (e: Exception) {
+            com.iman.pdf.logSwallowed("MuPdfEngine:markups", e)
+            emptyList()
+        } finally { page?.destroy() }
+    }
+
+    private fun argb(color: FloatArray?, kind: Int): Int {
+        fun channel(value: Float) = (value * 255f + 0.5f).toInt().coerceIn(0, 255)
+        val (r, g, b) = when (color?.size) {
+            1 -> Triple(color[0], color[0], color[0])
+            3 -> Triple(color[0], color[1], color[2])
+            4 -> Triple(
+                (1f - color[0]) * (1f - color[3]),
+                (1f - color[1]) * (1f - color[3]),
+                (1f - color[2]) * (1f - color[3])
+            )
+            else -> return defaultMarkColor(kind)
+        }
+        return (0xff shl 24) or (channel(r) shl 16) or (channel(g) shl 8) or channel(b)
     }
 
     /** Applies supported AcroForm values without saving or replacing the source file. */

@@ -1,5 +1,7 @@
 package com.iman.pdf.annot
 
+import android.content.SharedPreferences
+import android.graphics.BlendMode
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.Path
@@ -9,6 +11,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import com.iman.pdf.pdf.TextSelection
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -53,7 +56,9 @@ data class HighlightMark(
     val kind: Int = 0,
     /** One rectangle per selected text line; empty when the page has no selectable text. */
     val rects: List<MarkRect> = emptyList(),
-    val opacity: Float = 0.4f
+    val opacity: Float = 0.5f,
+    /** Comment attached to this mark. */
+    val note: String = ""
 ) : Mark() {
     fun areas(): List<MarkRect> = rects.ifEmpty { listOf(MarkRect(left, top, right, bottom)) }
 }
@@ -82,7 +87,49 @@ data class SignMark(
     val strokeScale: Float = 1f
 ) : Mark()
 
-private data class MarkChange(val mark: Mark, val index: Int, val added: Boolean)
+/** [before] is null for an added mark, [after] is null for a removed one. */
+private data class MarkChange(val index: Int, val before: Mark?, val after: Mark?)
+
+/** A highlight, underline or strikethrough that is already written in the PDF. */
+data class SavedMarkup(
+    val page: Int,
+    /** Position in the page's annotation list. */
+    val index: Int,
+    val kind: Int,
+    val areas: List<MarkRect>,
+    val color: Int,
+    val opacity: Float,
+    val note: String
+)
+
+/** What the user has picked on a page; a small menu is shown for it. */
+sealed class Pick {
+    abstract val page: Int
+
+    data class Text(
+        override val page: Int,
+        val from: TextSelection.Position,
+        val to: TextSelection.Position
+    ) : Pick()
+
+    data class Pending(val mark: HighlightMark) : Pick() {
+        override val page: Int get() = mark.page
+    }
+
+    data class Saved(val markup: SavedMarkup) : Pick() {
+        override val page: Int get() = markup.page
+    }
+}
+
+fun defaultMarkColor(kind: Int): Int = if (kind == 0) 0xFFFFEB3B.toInt() else 0xFFE53935.toInt()
+fun defaultMarkOpacity(kind: Int): Float = if (kind == 0) 0.5f else 1f
+
+private fun markKind(tool: AnnotTool): Int? = when (tool) {
+    AnnotTool.HIGHLIGHT -> 0
+    AnnotTool.UNDERLINE -> 1
+    AnnotTool.STRIKE -> 2
+    else -> null
+}
 
 data class PendingText(
     val page: Int,
@@ -108,9 +155,118 @@ class AnnotController {
     val canUndo: Boolean get() = undoStack.isNotEmpty()
     val canRedo: Boolean get() = redoStack.isNotEmpty()
 
+    var pick by mutableStateOf<Pick?>(null)
+    /** True while a finger is moving a text selection; panning is off meanwhile. */
+    var draggingSelection by mutableStateOf(false)
+    /** The mark whose comment is being typed. */
+    var noteFor by mutableStateOf<Pick?>(null)
+    var viewScale by mutableFloatStateOf(1f)
+    /** Grows with every change made from the page menu. */
+    var menuEdits by mutableIntStateOf(0)
+        private set
+    /** Changes a saved mark; a null second value deletes it. */
+    var savedEditor: ((SavedMarkup, SavedMarkup?) -> Unit)? = null
+    /** Keeps the last colour and opacity of each text marking tool. */
+    var stylePrefs: SharedPreferences? = null
+
+    fun styleColor(kind: Int): Int =
+        stylePrefs?.getInt("color_$kind", defaultMarkColor(kind)) ?: defaultMarkColor(kind)
+
+    fun styleOpacity(kind: Int): Float =
+        stylePrefs?.getFloat("opacity_$kind", defaultMarkOpacity(kind)) ?: defaultMarkOpacity(kind)
+
+    private fun saveStyle(kind: Int, color: Int, opacity: Float) {
+        stylePrefs?.edit()?.putInt("color_$kind", color)?.putFloat("opacity_$kind", opacity)?.apply()
+    }
+
+    fun rememberToolStyle() {
+        markKind(tool)?.let { saveStyle(it, color, opacity) }
+    }
+
+    fun addFromSelection(page: Int, kind: Int, areas: List<MarkRect>) {
+        pick = null
+        if (areas.isEmpty()) return
+        add(
+            HighlightMark(
+                page,
+                styleColor(kind),
+                areas.minOf { it.left },
+                areas.minOf { it.top },
+                areas.maxOf { it.right },
+                areas.maxOf { it.bottom },
+                kind,
+                areas,
+                styleOpacity(kind)
+            )
+        )
+        menuEdits++
+    }
+
+    /** Applies a new colour, opacity or comment to the picked mark. */
+    fun restyle(target: Pick, newColor: Int? = null, newOpacity: Float? = null, newNote: String? = null) {
+        when (target) {
+            is Pick.Pending -> {
+                val old = target.mark
+                val new = old.copy(
+                    color = newColor ?: old.color,
+                    opacity = newOpacity ?: old.opacity,
+                    note = newNote ?: old.note
+                )
+                if (new != old && replace(old, new)) {
+                    saveStyle(new.kind, new.color, new.opacity)
+                    pick = Pick.Pending(new)
+                    menuEdits++
+                }
+            }
+            is Pick.Saved -> {
+                val old = target.markup
+                val new = old.copy(
+                    color = newColor ?: old.color,
+                    opacity = newOpacity ?: old.opacity,
+                    note = newNote ?: old.note
+                )
+                pick = null
+                if (new != old) {
+                    saveStyle(new.kind, new.color, new.opacity)
+                    savedEditor?.invoke(old, new)
+                    menuEdits++
+                }
+            }
+            is Pick.Text -> Unit
+        }
+    }
+
+    fun delete(target: Pick) {
+        pick = null
+        when (target) {
+            is Pick.Pending -> remove(target.mark)
+            is Pick.Saved -> savedEditor?.invoke(target.markup, null)
+            is Pick.Text -> return
+        }
+        menuEdits++
+    }
+
+    private fun replace(old: Mark, new: Mark): Boolean {
+        val at = marks.indexOfLast { it === old }
+        if (at < 0) return false
+        marks[at] = new
+        undoStack.add(MarkChange(at, old, new))
+        redoStack.clear()
+        return true
+    }
+
+    private fun remove(mark: Mark) {
+        val at = marks.indexOfLast { it === mark }
+        if (at < 0) return
+        marks.removeAt(at)
+        undoStack.add(MarkChange(at, mark, null))
+        redoStack.clear()
+    }
+
     fun select(newTool: AnnotTool) {
         tool = newTool
         live = null
+        pick = null
         when (newTool) {
             AnnotTool.HIGHLIGHT -> color = 0xFFFFEB3B.toInt()
             AnnotTool.DRAW -> color = 0xFF1E88E5.toInt()
@@ -128,7 +284,11 @@ class AnnotController {
             AnnotTool.NONE -> {
             }
         }
-        opacity = if (newTool == AnnotTool.HIGHLIGHT || newTool == AnnotTool.FILL) 0.4f else 1f
+        opacity = if (newTool == AnnotTool.FILL) 0.4f else 1f
+        markKind(newTool)?.let {
+            color = styleColor(it)
+            opacity = styleOpacity(it)
+        }
         if (newTool == AnnotTool.SIGN && signature == null) {
             needSignature = true
         }
@@ -168,30 +328,32 @@ class AnnotController {
 
     fun add(mark: Mark) {
         marks.add(mark)
-        undoStack.add(MarkChange(mark, marks.lastIndex, true))
+        undoStack.add(MarkChange(marks.lastIndex, null, mark))
         redoStack.clear()
     }
 
     fun undo() {
         if (undoStack.isEmpty()) return
+        pick = null
         val change = undoStack.removeAt(undoStack.lastIndex)
-        applyChange(change, insert = !change.added)
+        swap(change.index, change.after, change.before)
         redoStack.add(change)
     }
 
     fun redo() {
         if (redoStack.isEmpty()) return
+        pick = null
         val change = redoStack.removeAt(redoStack.lastIndex)
-        applyChange(change, insert = change.added)
+        swap(change.index, change.before, change.after)
         undoStack.add(change)
     }
 
-    private fun applyChange(change: MarkChange, insert: Boolean) {
-        if (insert) {
-            marks.add(change.index.coerceIn(0, marks.size), change.mark)
-        } else {
-            val at = marks.indexOfLast { it === change.mark }
-            if (at >= 0) marks.removeAt(at)
+    private fun swap(index: Int, from: Mark?, to: Mark?) {
+        val at = if (from == null) -1 else marks.indexOfLast { it === from }
+        if (at >= 0) {
+            if (to == null) marks.removeAt(at) else marks[at] = to
+        } else if (to != null) {
+            marks.add(index.coerceIn(0, marks.size), to)
         }
     }
 
@@ -241,16 +403,17 @@ class AnnotController {
         }
     }
 
-    fun eraseAt(page: Int, x: Float, y: Float) {
+    fun eraseAt(page: Int, x: Float, y: Float): Boolean {
         for (i in marks.indices.reversed()) {
             val mark = marks[i]
             if (mark.page == page && hit(mark, x, y)) {
                 marks.removeAt(i)
-                undoStack.add(MarkChange(mark, i, false))
+                undoStack.add(MarkChange(i, mark, null))
                 redoStack.clear()
-                return
+                return true
             }
         }
+        return false
     }
 
     fun clearAll() {
@@ -259,6 +422,8 @@ class AnnotController {
         redoStack.clear()
         live = null
         pendingText = null
+        pick = null
+        noteFor = null
     }
 }
 
@@ -269,18 +434,19 @@ object MarkPainter {
         width: Float,
         height: Float,
         marks: List<Mark>,
-        live: Mark? = null
+        live: Mark? = null,
+        darkPage: Boolean = false
     ) {
-        marks.forEach { drawMark(canvas, width, height, it) }
+        marks.forEach { drawMark(canvas, width, height, it, darkPage) }
         if (live != null) {
-            drawMark(canvas, width, height, live)
+            drawMark(canvas, width, height, live, darkPage)
         }
     }
 
-    private fun drawMark(canvas: Canvas, width: Float, height: Float, mark: Mark) {
+    private fun drawMark(canvas: Canvas, width: Float, height: Float, mark: Mark, darkPage: Boolean) {
         when (mark) {
             is StrokeMark -> drawStroke(canvas, width, height, mark)
-            is HighlightMark -> drawHighlight(canvas, width, height, mark)
+            is HighlightMark -> drawHighlight(canvas, width, height, mark, darkPage)
             is FillMark -> drawFill(canvas, width, height, mark)
             is TextMark -> drawText(canvas, width, height, mark)
             is SignMark -> drawSign(canvas, width, height, mark)
@@ -314,7 +480,13 @@ object MarkPainter {
         }
     }
 
-    private fun drawHighlight(canvas: Canvas, width: Float, height: Float, mark: HighlightMark) {
+    private fun drawHighlight(
+        canvas: Canvas,
+        width: Float,
+        height: Float,
+        mark: HighlightMark,
+        darkPage: Boolean
+    ) {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG)
         paint.color = mark.color
         paint.alpha = (255f * mark.opacity).toInt().coerceIn(0, 255)
@@ -333,6 +505,7 @@ object MarkPainter {
             return
         }
         paint.style = Paint.Style.FILL
+        paint.blendMode = if (darkPage) BlendMode.SCREEN else BlendMode.MULTIPLY
         mark.areas().forEach { area ->
             canvas.drawRect(
                 area.left * width,

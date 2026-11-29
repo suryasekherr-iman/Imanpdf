@@ -43,6 +43,8 @@ class PdfEngine private constructor(
     fun save(output: File, options: String = "garbage=compact"): Boolean = mupdf.save(output, options)
     fun textGlyphLines(index: Int): List<List<TextGlyph>> = mupdf.textGlyphLines(index)
 
+    fun savedMarkups(index: Int): List<com.iman.pdf.annot.SavedMarkup> = mupdf.savedMarkups(index)
+
     fun replaceWith(newFile: File): Boolean = mupdf.replaceDocument(newFile)
 
     fun saveDocument(savePath: String): Boolean = mupdf.saveDocument(savePath)

@@ -61,6 +61,7 @@ object AnnotBake {
                                     annotation.setQuadPoints(quads)
                                     annotation.setColor(color(mark.color))
                                     annotation.setOpacity(mark.opacity)
+                                    if (mark.note.isNotBlank()) annotation.setContents(mark.note)
                                     annotation.update()
                                     annotation.destroy()
                                 }
