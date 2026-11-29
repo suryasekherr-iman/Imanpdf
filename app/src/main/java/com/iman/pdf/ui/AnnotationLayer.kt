@@ -55,7 +55,6 @@ import com.iman.pdf.annot.StrokeMark
 import com.iman.pdf.pdf.TextGlyph
 import com.iman.pdf.pdf.TextSelection
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withTimeoutOrNull
 
 private const val MIN_HIGHLIGHT_HEIGHT = 0.016f
 private const val TAP_SLACK = 0.006f
@@ -231,28 +230,27 @@ fun AnnotationLayer(
                             return@awaitEachGesture
                         }
 
-                        // Do not consume the down event during this window: the PDF viewer
-                        // can still receive short taps, page drags and pinch gestures.
-                        val heldStill = withTimeoutOrNull(150L) {
-                            awaitPointerEventScope {
-                                while (true) {
-                                    val event = awaitPointerEvent(PointerEventPass.Initial)
-                                    val change = event.changes.firstOrNull { it.id == down.id }
-                                        ?: return@awaitPointerEventScope false
-                                    if (!change.pressed) return@awaitPointerEventScope false
-                                    if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
-                                        return@awaitPointerEventScope false
-                                    }
+                        // Wait for the next pointer event without consuming it. Its event
+                        // timestamp tells us whether the finger stayed down for 150 ms.
+                        // Short taps/drags remain available to the PDF viewer's tap/pan/zoom.
+                        val activationChange: PointerInputChange? = awaitPointerEventScope {
+                            while (true) {
+                                val event = awaitPointerEvent(PointerEventPass.Main)
+                                val change = event.changes.firstOrNull { it.id == down.id }
+                                    ?: return@awaitPointerEventScope null
+                                val elapsed = change.uptimeMillis - down.uptimeMillis
+                                val moved = (change.position - down.position).getDistance() >
+                                    viewConfiguration.touchSlop
+                                if (!change.pressed) {
+                                    return@awaitPointerEventScope if (elapsed >= 150L) change else null
                                 }
-                                true
+                                if (moved) {
+                                    return@awaitPointerEventScope if (elapsed >= 150L) change else null
+                                }
                             }
-                        } ?: true
-
-                        if (!heldStill) return@awaitEachGesture
-                        val stillDown = awaitPointerEventScope {
-                            currentEvent.changes.any { it.id == down.id && it.pressed }
+                            null
                         }
-                        if (!stillDown) return@awaitEachGesture
+                        if (activationChange == null) return@awaitEachGesture
 
                         down.consume()
                         annot.pick = null
@@ -289,18 +287,27 @@ fun AnnotationLayer(
                             }
                         }
 
-                        preview()
-                        showMagnifier(down.position)
-                        val completed = drag(down.id) { change ->
-                            change.consume()
-                            val x = change.position.x / pageW
-                            val y = change.position.y / pageH
+                        fun updateSelection(point: Offset) {
+                            val x = point.x / pageW
+                            val y = point.y / pageH
                             val position = TextSelection.positionAt(lines, x, y)
                             if (position != null) {
                                 first = minOf(anchorPosition, position)
                                 last = maxOf(anchorPosition, position)
                                 preview()
-                                showMagnifier(change.position)
+                                showMagnifier(point)
+                            }
+                        }
+
+                        preview()
+                        activationChange.consume()
+                        updateSelection(activationChange.position)
+                        val completed = if (!activationChange.pressed) {
+                            true
+                        } else {
+                            drag(down.id) { change ->
+                                change.consume()
+                                updateSelection(change.position)
                             }
                         }
 
