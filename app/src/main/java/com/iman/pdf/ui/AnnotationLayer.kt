@@ -204,10 +204,16 @@ fun AnnotationLayer(
                         val pageW = size.width.toFloat().coerceAtLeast(1f)
                         val pageH = size.height.toFloat().coerceAtLeast(1f)
                         val lines = currentLines
-                        val word = TextSelection.wordAt(
+                        val startPosition = TextSelection.positionAt(
                             lines, down.position.x / pageW, down.position.y / pageH
                         )
-                        if (word == null) {
+                        val startGlyph = startPosition?.let { lines.getOrNull(it.line)?.getOrNull(it.glyph) }
+                        val startsOnText = startGlyph != null &&
+                            down.position.x / pageW >= startGlyph.left &&
+                            down.position.x / pageW <= startGlyph.right &&
+                            down.position.y / pageH >= startGlyph.top &&
+                            down.position.y / pageH <= startGlyph.bottom
+                        if (startPosition == null || !startsOnText) {
                             val hit = markAt(
                                 page, annot, currentSaved,
                                 down.position.x / pageW, down.position.y / pageH
@@ -221,8 +227,8 @@ fun AnnotationLayer(
 
                         down.consume()
                         annot.pick = null
-                        var first = word.first
-                        var last = word.second
+                        var first = startPosition
+                        var last = startPosition
                         fun preview() {
                             val areas = TextSelection.areas(lines, first, last).map {
                                 MarkRect(it.left, it.top, it.right, it.bottom)
@@ -242,8 +248,8 @@ fun AnnotationLayer(
                             val coords = layerCoordinates
                             if (magnifier != null && coords != null) {
                                 val source = coords.localToRoot(point)
-                                val lift = with(density) { 78.dp.toPx() }
-                                showMagnifier(magnifier, source.x, source.y)
+                                val lift = with(density) { 132.dp.toPx() }
+                                showMagnifier(magnifier, source.x, source.y, source.x, (source.y - lift).coerceAtLeast(72f))
                             }
                         }
                         showMagnifier(down.position)
@@ -253,13 +259,8 @@ fun AnnotationLayer(
                             val y = change.position.y / pageH
                             val position = TextSelection.positionAt(lines, x, y)
                             if (position != null) {
-                                val anchor = word.first
-                                first = minOf(anchor, position)
-                                last = maxOf(word.second, position).let {
-                                    // Expand to the end of the word under the moving finger.
-                                    val movingWord = TextSelection.wordAt(lines, x, y)
-                                    movingWord?.second ?: it
-                                }
+                                first = minOf(startPosition, position)
+                                last = maxOf(startPosition, position)
                                 preview()
                                 showMagnifier(change.position)
                             }
@@ -342,11 +343,17 @@ fun AnnotationLayer(
 }
 
 
-private fun showMagnifier(magnifier: Magnifier, x: Float, y: Float) {
+private fun showMagnifier(magnifier: Magnifier, sourceX: Float, sourceY: Float, centerX: Float, centerY: Float) {
     runCatching {
         magnifier.javaClass.getMethod(
+            "show",
+            Float::class.javaPrimitiveType, Float::class.javaPrimitiveType,
+            Float::class.javaPrimitiveType, Float::class.javaPrimitiveType
+        ).invoke(magnifier, sourceX, sourceY, centerX, centerY)
+    }.recoverCatching {
+        magnifier.javaClass.getMethod(
             "show", Float::class.javaPrimitiveType, Float::class.javaPrimitiveType
-        ).invoke(magnifier, x, y)
+        ).invoke(magnifier, sourceX, sourceY)
     }
 }
 
