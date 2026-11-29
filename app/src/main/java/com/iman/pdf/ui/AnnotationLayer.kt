@@ -92,14 +92,14 @@ fun AnnotationLayer(
             Magnifier.Builder(hostView)
                 .setSize(with(density) { 176.dp.roundToPx() },
                     with(density) { 112.dp.roundToPx() })
-                .setZoom(2.4f)
+                .setInitialZoom(2.4f)
                 .setCornerRadius(with(density) { 12.dp.toPx() })
                 .setElevation(with(density) { 5.dp.toPx() })
                 .build()
         } else null
     }
     DisposableEffect(magnifier) {
-        onDispose { magnifier?.dismiss() }
+        onDispose { dismissMagnifier(magnifier) }
     }
 
     // Scanned pages with no text and no marks stay untouched, so OCR text can be selected.
@@ -243,10 +243,7 @@ fun AnnotationLayer(
                             if (magnifier != null && coords != null) {
                                 val source = coords.localToRoot(point)
                                 val lift = with(density) { 78.dp.toPx() }
-                                magnifier.show(
-                                    source.x, source.y,
-                                    source.x, (source.y - lift).coerceAtLeast(56f)
-                                )
+                                showMagnifier(magnifier, source.x, source.y)
                             }
                         }
                         showMagnifier(down.position)
@@ -267,7 +264,7 @@ fun AnnotationLayer(
                                 showMagnifier(change.position)
                             }
                         }
-                        magnifier?.dismiss()
+                        dismissMagnifier(magnifier)
                         val selected = TextSelection.areas(lines, first, last)
                         annot.live = null
                         if (completed && selected.isNotEmpty()) {
@@ -342,6 +339,20 @@ fun AnnotationLayer(
         }
         PickMenu(page, annot, textLines, layerSize)
     }
+}
+
+
+private fun showMagnifier(magnifier: Magnifier, x: Float, y: Float) {
+    runCatching {
+        magnifier.javaClass.getMethod(
+            "show", Float::class.javaPrimitiveType, Float::class.javaPrimitiveType
+        ).invoke(magnifier, x, y)
+    }
+}
+
+private fun dismissMagnifier(magnifier: Magnifier?) {
+    if (magnifier == null) return
+    runCatching { magnifier.javaClass.getMethod("dismiss").invoke(magnifier) }
 }
 
 /** The floating menu for whatever is picked on this page. */
