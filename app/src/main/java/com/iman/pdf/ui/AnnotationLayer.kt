@@ -1,12 +1,18 @@
 package com.iman.pdf.ui
 
 import android.widget.Toast
+import android.widget.Magnifier
+import android.os.Build
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerInputChange
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.platform.LocalView
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -78,6 +84,22 @@ fun AnnotationLayer(
     val currentSaved by rememberUpdatedState(saved)
     val scope = rememberCoroutineScope()
     var layerSize by remember { mutableStateOf(IntSize.Zero) }
+    var layerCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
+    val hostView = LocalView.current
+    val magnifier = remember(hostView) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            Magnifier.Builder(hostView)
+                .setSize(with(LocalDensity.current) { 176.dp.roundToPx() },
+                    with(LocalDensity.current) { 112.dp.roundToPx() })
+                .setZoom(2.4f)
+                .setCornerRadius(with(LocalDensity.current) { 12.dp.toPx() })
+                .setElevation(with(LocalDensity.current) { 5.dp.toPx() })
+                .build()
+        } else null
+    }
+    DisposableEffect(magnifier) {
+        onDispose { magnifier?.dismiss() }
+    }
 
     // Scanned pages with no text and no marks stay untouched, so OCR text can be selected.
     val interactive = textLines.any { it.isNotEmpty() } || saved.isNotEmpty() ||
@@ -85,7 +107,7 @@ fun AnnotationLayer(
 
     val gestureModifier = if (tool == AnnotTool.NONE) {
         if (!interactive) Modifier else Modifier.pointerInput(page) {
-            selectionGestures(page, annot, { currentLines }, { currentSaved })
+            selectionGestures(page, annot, { currentLines }, { currentSaved }, magnifier)
         }
     } else {
         Modifier.pointerInput(tool, annot.color, annot.opacity, annot.strokeWidth, annot.textSize) {
@@ -175,46 +197,88 @@ fun AnnotationLayer(
                             end.y / pageH
                         )
                     }
-                    // Starts at the finger-down point, so the first word is not skipped.
+                    // Text-only selection: the gesture must begin on an actual glyph.
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
-                        val first = awaitTouchSlopOrCancellation(down.id) { change, _ ->
-                            change.consume()
-                        }
-                        if (first == null) {
-                            // A tap: open the menu of the mark under the finger, or close it.
-                            val up = currentEvent.changes.firstOrNull { it.id == down.id }
-                            if (up != null && !up.pressed) {
-                                annot.pick = markAt(
-                                    page, annot, currentSaved,
-                                    down.position.x / size.width, down.position.y / size.height
-                                )
-                                up.consume()
+                        val pageW = size.width.toFloat().coerceAtLeast(1f)
+                        val pageH = size.height.toFloat().coerceAtLeast(1f)
+                        val lines = currentLines
+                        val word = TextSelection.wordAt(
+                            lines, down.position.x / pageW, down.position.y / pageH
+                        )
+                        if (word == null) {
+                            val hit = markAt(
+                                page, annot, currentSaved,
+                                down.position.x / pageW, down.position.y / pageH
+                            )
+                            if (hit != null) {
+                                down.consume()
+                                annot.pick = hit
                             }
                             return@awaitEachGesture
                         }
+
+                        down.consume()
                         annot.pick = null
-                        var end = first.position
-                        annot.live = markFor(down.position, end, currentLines)
-                        val completed = drag(first.id) { change ->
-                            change.consume()
-                            end = change.position
-                            annot.live = markFor(down.position, end, currentLines)
-                        }
-                        val finished = annot.live as? HighlightMark
-                        if (!completed || finished == null) {
-                            annot.live = null
-                        } else if (currentLines.isNotEmpty()) {
-                            annot.add(finished)
-                            annot.live = null
-                        } else {
-                            // The text was not loaded yet (or the page is a scan).
-                            val start = down.position
-                            val last = end
-                            scope.launch {
-                                annot.add(markFor(start, last, currentLoadText(page)))
-                                annot.live = null
+                        var first = word.first
+                        var last = word.second
+                        fun preview() {
+                            val areas = TextSelection.areas(lines, first, last).map {
+                                MarkRect(it.left, it.top, it.right, it.bottom)
                             }
+                            if (areas.isNotEmpty()) {
+                                annot.live = HighlightMark(
+                                    page, SELECTION_COLOR.value.toLong().toInt(),
+                                    areas.minOf { it.left }, areas.minOf { it.top },
+                                    areas.maxOf { it.right }, areas.maxOf { it.bottom },
+                                    kind, areas, 0.38f
+                                )
+                            }
+                        }
+                        preview()
+
+                        fun showMagnifier(point: Offset) {
+                            val coords = layerCoordinates
+                            if (magnifier != null && coords != null) {
+                                val source = coords.localToRoot(point)
+                                val density = this
+                                val lift = with(LocalDensity.current) { 78.dp.toPx() }
+                                magnifier.show(
+                                    source.x, source.y,
+                                    source.x, (source.y - lift).coerceAtLeast(56f)
+                                )
+                            }
+                        }
+                        showMagnifier(down.position)
+                        val completed = drag(down.id) { change ->
+                            change.consume()
+                            val x = change.position.x / pageW
+                            val y = change.position.y / pageH
+                            val position = TextSelection.positionAt(lines, x, y)
+                            if (position != null) {
+                                val anchor = word.first
+                                first = minOf(anchor, position)
+                                last = maxOf(word.second, position).let {
+                                    // Expand to the end of the word under the moving finger.
+                                    val movingWord = TextSelection.wordAt(lines, x, y)
+                                    movingWord?.second ?: it
+                                }
+                                preview()
+                                showMagnifier(change.position)
+                            }
+                        }
+                        magnifier?.dismiss()
+                        val selected = TextSelection.areas(lines, first, last)
+                        annot.live = null
+                        if (completed && selected.isNotEmpty()) {
+                            val mark = textMark(
+                                page, annot.color, annot.opacity, kind, lines,
+                                (lines[first.line][first.glyph].left),
+                                (lines[first.line][first.glyph].top),
+                                (lines[last.line][last.glyph].right),
+                                (lines[last.line][last.glyph].bottom)
+                            )
+                            if (mark.areas().isNotEmpty()) annot.add(mark)
                         }
                     }
                 }
@@ -238,7 +302,7 @@ fun AnnotationLayer(
         }
     }
 
-    Box(modifier = modifier.onSizeChanged { layerSize = it }.then(gestureModifier)) {
+    Box(modifier = modifier.onGloballyPositioned { layerCoordinates = it }.onSizeChanged { layerSize = it }.then(gestureModifier)) {
         Canvas(modifier = Modifier.fillMaxSize()) {
             drawIntoCanvas { canvas ->
                 MarkPainter.draw(canvas.nativeCanvas, size.width, size.height, marks, live, darkPage)
@@ -397,7 +461,8 @@ private suspend fun PointerInputScope.selectionGestures(
     page: Int,
     annot: AnnotController,
     lines: () -> List<List<TextGlyph>>,
-    saved: () -> List<SavedMarkup>
+    saved: () -> List<SavedMarkup>,
+    magnifier: Magnifier?
 ) {
     awaitEachGesture {
         val down = awaitFirstDown(requireUnconsumed = false)
