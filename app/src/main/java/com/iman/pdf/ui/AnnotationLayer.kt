@@ -225,10 +225,11 @@ fun AnnotationLayer(
                             return@awaitEachGesture
                         }
 
+                        val anchorPosition = startPosition ?: return@awaitEachGesture
                         down.consume()
                         annot.pick = null
-                        var first = startPosition
-                        var last = startPosition
+                        var first: TextSelection.Position = anchorPosition
+                        var last: TextSelection.Position = anchorPosition
                         fun preview() {
                             val areas = TextSelection.areas(lines, first, last).map {
                                 MarkRect(it.left, it.top, it.right, it.bottom)
