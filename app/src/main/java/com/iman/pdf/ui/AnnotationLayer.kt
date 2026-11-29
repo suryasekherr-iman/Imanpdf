@@ -86,14 +86,15 @@ fun AnnotationLayer(
     var layerSize by remember { mutableStateOf(IntSize.Zero) }
     var layerCoordinates by remember { mutableStateOf<LayoutCoordinates?>(null) }
     val hostView = LocalView.current
+    val density = LocalDensity.current
     val magnifier = remember(hostView) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             Magnifier.Builder(hostView)
-                .setSize(with(LocalDensity.current) { 176.dp.roundToPx() },
-                    with(LocalDensity.current) { 112.dp.roundToPx() })
+                .setSize(with(density) { 176.dp.roundToPx() },
+                    with(density) { 112.dp.roundToPx() })
                 .setZoom(2.4f)
-                .setCornerRadius(with(LocalDensity.current) { 12.dp.toPx() })
-                .setElevation(with(LocalDensity.current) { 5.dp.toPx() })
+                .setCornerRadius(with(density) { 12.dp.toPx() })
+                .setElevation(with(density) { 5.dp.toPx() })
                 .build()
         } else null
     }
@@ -228,7 +229,7 @@ fun AnnotationLayer(
                             }
                             if (areas.isNotEmpty()) {
                                 annot.live = HighlightMark(
-                                    page, SELECTION_COLOR.value.toLong().toInt(),
+                                    page, 0xFF1473E6.toInt(),
                                     areas.minOf { it.left }, areas.minOf { it.top },
                                     areas.maxOf { it.right }, areas.maxOf { it.bottom },
                                     kind, areas, 0.38f
@@ -241,8 +242,7 @@ fun AnnotationLayer(
                             val coords = layerCoordinates
                             if (magnifier != null && coords != null) {
                                 val source = coords.localToRoot(point)
-                                val density = this
-                                val lift = with(LocalDensity.current) { 78.dp.toPx() }
+                                val lift = with(density) { 78.dp.toPx() }
                                 magnifier.show(
                                     source.x, source.y,
                                     source.x, (source.y - lift).coerceAtLeast(56f)
