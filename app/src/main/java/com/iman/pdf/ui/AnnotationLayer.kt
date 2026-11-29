@@ -235,8 +235,7 @@ fun AnnotationLayer(
                         // can still receive short taps, page drags and pinch gestures.
                         val heldStill = withTimeoutOrNull(150L) {
                             awaitPointerEventScope {
-                                var stillPressed = true
-                                while (stillPressed) {
+                                while (true) {
                                     val event = awaitPointerEvent(PointerEventPass.Initial)
                                     val change = event.changes.firstOrNull { it.id == down.id }
                                         ?: return@awaitPointerEventScope false
