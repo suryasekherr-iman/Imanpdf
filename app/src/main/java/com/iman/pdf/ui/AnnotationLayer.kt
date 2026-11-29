@@ -7,6 +7,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.PointerInputChange
+import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -54,6 +55,7 @@ import com.iman.pdf.annot.StrokeMark
 import com.iman.pdf.pdf.TextGlyph
 import com.iman.pdf.pdf.TextSelection
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 private const val MIN_HIGHLIGHT_HEIGHT = 0.016f
 private const val TAP_SLACK = 0.006f
@@ -90,8 +92,8 @@ fun AnnotationLayer(
     val magnifier = remember(hostView) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             Magnifier.Builder(hostView)
-                .setSize(with(density) { 176.dp.roundToPx() },
-                    with(density) { 112.dp.roundToPx() })
+                .setSize(with(density) { 150.dp.roundToPx() },
+                    with(density) { 96.dp.roundToPx() })
                 .setInitialZoom(2.4f)
                 .setCornerRadius(with(density) { 12.dp.toPx() })
                 .setElevation(with(density) { 5.dp.toPx() })
@@ -198,7 +200,8 @@ fun AnnotationLayer(
                             end.y / pageH
                         )
                     }
-                    // Text-only selection: the gesture must begin on an actual glyph.
+                    // A short touch remains available to the PDF viewer for tap/pan/zoom.
+                    // Selection starts only after a 150 ms stationary press on a real glyph.
                     awaitEachGesture {
                         val down = awaitFirstDown(requireUnconsumed = false)
                         val pageW = size.width.toFloat().coerceAtLeast(1f)
@@ -207,13 +210,16 @@ fun AnnotationLayer(
                         val startPosition = TextSelection.positionAt(
                             lines, down.position.x / pageW, down.position.y / pageH
                         )
-                        val startGlyph = startPosition?.let { lines.getOrNull(it.line)?.getOrNull(it.glyph) }
+                        val startGlyph = startPosition?.let {
+                            lines.getOrNull(it.line)?.getOrNull(it.glyph)
+                        }
                         val startsOnText = startGlyph != null &&
                             down.position.x / pageW >= startGlyph.left &&
                             down.position.x / pageW <= startGlyph.right &&
                             down.position.y / pageH >= startGlyph.top &&
                             down.position.y / pageH <= startGlyph.bottom
-                        if (startPosition == null || !startsOnText) {
+
+                        if (!startsOnText || startPosition == null) {
                             val hit = markAt(
                                 page, annot, currentSaved,
                                 down.position.x / pageW, down.position.y / pageH
@@ -225,15 +231,43 @@ fun AnnotationLayer(
                             return@awaitEachGesture
                         }
 
-                        val anchorPosition = startPosition ?: return@awaitEachGesture
+                        // Do not consume the down event during this window: the PDF viewer
+                        // can still receive short taps, page drags and pinch gestures.
+                        val heldStill = withTimeoutOrNull(150L) {
+                            awaitPointerEventScope {
+                                var stillPressed = true
+                                while (stillPressed) {
+                                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                                    val change = event.changes.firstOrNull { it.id == down.id }
+                                        ?: return@awaitPointerEventScope false
+                                    if (!change.pressed) return@awaitPointerEventScope false
+                                    if ((change.position - down.position).getDistance() > viewConfiguration.touchSlop) {
+                                        return@awaitPointerEventScope false
+                                    }
+                                }
+                                true
+                            }
+                        } ?: true
+
+                        if (!heldStill) return@awaitEachGesture
+                        val stillDown = awaitPointerEventScope {
+                            currentEvent.changes.any { it.id == down.id && it.pressed }
+                        }
+                        if (!stillDown) return@awaitEachGesture
+
                         down.consume()
                         annot.pick = null
+                        val anchorPosition = startPosition
                         var first: TextSelection.Position = anchorPosition
                         var last: TextSelection.Position = anchorPosition
-                        fun preview() {
-                            val areas = TextSelection.areas(lines, first, last).map {
+
+                        fun selectedRects(): List<MarkRect> =
+                            TextSelection.areas(lines, first, last).map {
                                 MarkRect(it.left, it.top, it.right, it.bottom)
                             }
+
+                        fun preview() {
+                            val areas = selectedRects()
                             if (areas.isNotEmpty()) {
                                 annot.live = HighlightMark(
                                     page, 0xFF1473E6.toInt(),
@@ -243,16 +277,20 @@ fun AnnotationLayer(
                                 )
                             }
                         }
-                        preview()
 
                         fun showMagnifier(point: Offset) {
                             val coords = layerCoordinates
                             if (magnifier != null && coords != null) {
                                 val source = coords.localToRoot(point)
-                                val lift = with(density) { 132.dp.toPx() }
-                                showMagnifier(magnifier, source.x, source.y, source.x, (source.y - lift).coerceAtLeast(72f))
+                                val lift = with(density) { 145.dp.toPx() }
+                                showMagnifier(
+                                    magnifier, source.x, source.y,
+                                    source.x, (source.y - lift).coerceAtLeast(64f)
+                                )
                             }
                         }
+
+                        preview()
                         showMagnifier(down.position)
                         val completed = drag(down.id) { change ->
                             change.consume()
@@ -260,24 +298,27 @@ fun AnnotationLayer(
                             val y = change.position.y / pageH
                             val position = TextSelection.positionAt(lines, x, y)
                             if (position != null) {
-                                first = minOf(startPosition, position)
-                                last = maxOf(startPosition, position)
+                                first = minOf(anchorPosition, position)
+                                last = maxOf(anchorPosition, position)
                                 preview()
                                 showMagnifier(change.position)
                             }
                         }
+
                         dismissMagnifier(magnifier)
-                        val selected = TextSelection.areas(lines, first, last)
+                        val selected = selectedRects()
                         annot.live = null
                         if (completed && selected.isNotEmpty()) {
-                            val mark = textMark(
-                                page, annot.color, annot.opacity, kind, lines,
-                                (lines[first.line][first.glyph].left),
-                                (lines[first.line][first.glyph].top),
-                                (lines[last.line][last.glyph].right),
-                                (lines[last.line][last.glyph].bottom)
+                            // Persist the exact glyph range shown in the live preview.
+                            // Do not call textMark(): it expands the range to whole words.
+                            annot.add(
+                                HighlightMark(
+                                    page, annot.color,
+                                    selected.minOf { it.left }, selected.minOf { it.top },
+                                    selected.maxOf { it.right }, selected.maxOf { it.bottom },
+                                    kind, selected, annot.opacity
+                                )
                             )
-                            if (mark.areas().isNotEmpty()) annot.add(mark)
                         }
                     }
                 }
