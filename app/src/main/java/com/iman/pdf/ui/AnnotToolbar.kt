@@ -411,7 +411,7 @@ fun AnnotToolbar(
                 Text(" Clear All")
             }
             TextButton(onClick = { annot.select(annot.tool) }, modifier = Modifier.weight(1f)) {
-                Icon(Icons.automirrored.filled.Undo, contentDescription = null)
+                Icon(Icons.AutoMirrored.Filled.Undo, contentDescription = null)
                 Text(" Reset")
             }
             androidx.compose.material3.Button(
