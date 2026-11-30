@@ -152,6 +152,17 @@ internal fun PremiumColorPickerDialog(
                             }
                             detectTapGestures(onTap = ::updateWheel)
                         }.pointerInput(Unit) {
+                            fun updateWheel(point: Offset) {
+                                val cx = size.width / 2f
+                                val cy = size.height / 2f
+                                val dx = point.x - cx
+                                val dy = point.y - cy
+                                val radius = minOf(cx, cy)
+                                val distance = sqrt(dx * dx + dy * dy).coerceAtMost(radius)
+                                val newHue = ((atan2(dy, dx) * 180f / PI.toFloat()) + 360f) % 360f
+                                val newSat = (distance / radius).coerceIn(0f, 1f)
+                                setColor(AndroidColor.HSVToColor(floatArrayOf(newHue, newSat, 1f)))
+                            }
                             detectDragGestures(
                                 onDragStart = ::updateWheel,
                                 onDrag = { change, _ ->
