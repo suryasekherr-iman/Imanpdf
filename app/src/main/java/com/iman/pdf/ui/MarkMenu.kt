@@ -88,12 +88,38 @@ internal fun FloatingMarkMenu(x: Float, y: Float, below: Float, content: @Compos
 }
 
 @Composable
-internal fun SelectionMenu(onMark: (Int) -> Unit, onCopy: () -> Unit) {
-    Row {
-        MenuAction(Icons.Outlined.Highlight, "Highlight") { onMark(0) }
-        MenuAction(Icons.Outlined.FormatUnderlined, "Underline") { onMark(1) }
-        MenuAction(Icons.Outlined.StrikethroughS, "Strike") { onMark(2) }
-        MenuAction(Icons.Outlined.ContentCopy, "Copy", onCopy)
+internal fun SelectionMenu(
+    color: Int,
+    opacity: Float,
+    onColorStyle: (Int, Float) -> Unit,
+    onMark: (Int) -> Unit,
+    onCopy: () -> Unit
+) {
+    var pickerOpen by remember { mutableStateOf(false) }
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Row {
+            MenuAction(Icons.Outlined.Highlight, "Highlight") { onMark(0) }
+            MenuAction(Icons.Outlined.FormatUnderlined, "Underline") { onMark(1) }
+            MenuAction(Icons.Outlined.StrikethroughS, "Strike") { onMark(2) }
+            MenuAction(Icons.Outlined.ContentCopy, "Copy", onCopy)
+        }
+        Text(
+            "Color Studio",
+            modifier = Modifier.clickable { pickerOpen = true }.padding(horizontal = 12.dp, vertical = 8.dp),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary
+        )
+    }
+    if (pickerOpen) {
+        PremiumColorPickerDialog(
+            initialColor = color,
+            initialOpacity = opacity,
+            onDismiss = { pickerOpen = false },
+            onApply = { selectedColor, selectedOpacity ->
+                onColorStyle(selectedColor, selectedOpacity)
+                pickerOpen = false
+            }
+        )
     }
 }
 
