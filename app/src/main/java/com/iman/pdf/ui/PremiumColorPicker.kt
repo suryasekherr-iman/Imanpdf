@@ -149,10 +149,6 @@ internal fun PremiumColorPickerDialog(
                     modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
-            Column(
-                modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
-            ) {
                 Row(verticalAlignment = androidx.compose.ui.Alignment.CenterVertically) {
                     Box(
                         modifier = Modifier.size(42.dp).clip(RoundedCornerShape(12.dp))
@@ -281,7 +277,6 @@ internal fun PremiumColorPickerDialog(
                         prefs.edit().putString("favorites", favorites.joinToString(",")).apply()
                     }, enabled = selected in favorites) { Text("Remove") }
                 }
-            }
                 }
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
