@@ -92,6 +92,7 @@ fun AnnotToolbar(
 ) {
     val context = LocalContext.current
     var confirmClose by remember { mutableStateOf(false) }
+    var confirmClear by remember { mutableStateOf(false) }
     var symbolsOpen by remember { mutableStateOf(false) }
     var typed by remember { mutableStateOf("") }
     var customColorOpen by remember { mutableStateOf(false) }
@@ -211,22 +212,21 @@ fun AnnotToolbar(
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Color", style = MaterialTheme.typography.labelMedium)
-                    Text("#" + "%06X".format(0xFFFFFF and annot.color),
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text("Color", style = MaterialTheme.typography.titleMedium)
+                    OutlinedButton(onClick = { customColorOpen = true }) {
+                        Box(
+                            modifier = Modifier.size(20.dp).clip(CircleShape)
+                                .background(Color(annot.color))
+                                .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                        )
+                        Text("  Open Color Studio  ›")
+                    }
                 }
-                OutlinedButton(
-                    onClick = { customColorOpen = true },
-                    modifier = Modifier.fillMaxWidth().padding(top = 5.dp)
-                ) {
-                    Box(
-                        modifier = Modifier.size(20.dp).clip(CircleShape)
-                            .background(Color(annot.color))
-                            .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
-                    )
-                    Text("  Open Color Studio")
-                }
+                Text(
+                    "#" + "%06X".format(0xFFFFFF and annot.color),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
                 val textTool = annot.tool == AnnotTool.HIGHLIGHT ||
                     annot.tool == AnnotTool.UNDERLINE || annot.tool == AnnotTool.STRIKE
                 palette.chunked(if (textTool) palette.size else 6).forEach { colorRow ->
@@ -264,23 +264,12 @@ fun AnnotToolbar(
                             horizontalArrangement = Arrangement.SpaceBetween,
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Column {
-                                Text("Opacity", style = MaterialTheme.typography.labelLarge)
-                                Text("Adjust highlight transparency",
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            }
-                            Surface(
-                                shape = CircleShape,
-                                color = MaterialTheme.colorScheme.primaryContainer
-                            ) {
-                                Text(
-                                    (annot.opacity.coerceIn(0.05f, 1f) * 100).toInt().toString() + "%",
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                                    style = MaterialTheme.typography.labelLarge,
-                                    color = MaterialTheme.colorScheme.onPrimaryContainer
-                                )
-                            }
+                            Text("Opacity", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "${(annot.opacity.coerceIn(0.05f, 1f) * 100).toInt()}%",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.primary
+                            )
                         }
                         Slider(
                             value = annot.opacity.coerceIn(0.05f, 1f),
@@ -291,20 +280,40 @@ fun AnnotToolbar(
                             modifier = Modifier.fillMaxWidth(),
                             horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text("Transparent", style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
-                            Text("Opaque", style = MaterialTheme.typography.labelSmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant)
+                            Text("0%", style = MaterialTheme.typography.labelSmall)
+                            Text("100%", style = MaterialTheme.typography.labelSmall)
                         }
-                        Box(
-                            modifier = Modifier.fillMaxWidth().padding(top = 7.dp)
-                                .height(10.dp).clip(RoundedCornerShape(50))
-                                .background(MaterialTheme.colorScheme.surfaceVariant)
+                    }
+                }
+                Surface(
+                    modifier = Modifier.fillMaxWidth().padding(top = 7.dp),
+                    shape = MaterialTheme.shapes.large,
+                    color = MaterialTheme.colorScheme.surfaceContainerHigh
+                ) {
+                    Column(modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp)) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
-                            Box(
-                                modifier = Modifier.fillMaxSize()
-                                    .background(Color(annot.color).copy(alpha = annot.opacity))
+                            Text("Transparency", style = MaterialTheme.typography.titleMedium)
+                            Text(
+                                "${((1f - annot.opacity.coerceIn(0.05f, 1f)) * 100).toInt()}%",
+                                style = MaterialTheme.typography.titleMedium,
+                                color = MaterialTheme.colorScheme.primary
                             )
+                        }
+                        Slider(
+                            value = 1f - annot.opacity.coerceIn(0.05f, 1f),
+                            onValueChange = { annot.opacity = 1f - it },
+                            valueRange = 0f..0.95f
+                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Text("0%", style = MaterialTheme.typography.labelSmall)
+                            Text("100%", style = MaterialTheme.typography.labelSmall)
                         }
                     }
                 }
@@ -391,8 +400,56 @@ fun AnnotToolbar(
                 )
             }
         }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            TextButton(onClick = { confirmClear = true }, modifier = Modifier.weight(1f)) {
+                Icon(Icons.Outlined.Backspace, contentDescription = null)
+                Text(" Clear All")
+            }
+            TextButton(onClick = { annot.select(annot.tool) }, modifier = Modifier.weight(1f)) {
+                Icon(Icons.automirrored.filled.Undo, contentDescription = null)
+                Text(" Reset")
+            }
+            androidx.compose.material3.Button(
+                onClick = onSaveAnnotations,
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(Icons.Outlined.Save, contentDescription = null)
+                Text(" Apply")
+            }
+            TextButton(
+                onClick = {
+                    if (annot.marks.isNotEmpty()) confirmClose = true else onClose()
+                },
+                modifier = Modifier.weight(1f)
+            ) {
+                Icon(Icons.Filled.Close, contentDescription = null)
+                Text(" Close")
+            }
+        }
     }
 
+
+    if (confirmClear) {
+        AlertDialog(
+            onDismissRequest = { confirmClear = false },
+            title = { Text("Clear all annotations?") },
+            text = { Text("This removes all unsaved marks from this PDF.") },
+            confirmButton = {
+                TextButton(onClick = {
+                    annot.clearAll()
+                    confirmClear = false
+                }) { Text("Clear all") }
+            },
+            dismissButton = {
+                TextButton(onClick = { confirmClear = false }) { Text("Cancel") }
+            }
+        )
+    }
 
     if (customColorOpen) {
         PremiumColorPickerDialog(
