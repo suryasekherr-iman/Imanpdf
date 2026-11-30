@@ -149,7 +149,6 @@ internal fun ExistingMarkMenu(
             MenuAction(Icons.Outlined.ContentCopy, "Copy", onCopy)
             MenuAction(Icons.Outlined.Delete, "Delete", onDelete)
         }
-    }
         Text(
             "More colors",
             modifier = Modifier.clickable { pickerOpen = true }.padding(horizontal = 12.dp, vertical = 8.dp),
@@ -169,6 +168,7 @@ internal fun ExistingMarkMenu(
             }
         )
     }
+}
 
 @Composable
 private fun MenuAction(icon: ImageVector, label: String, onClick: () -> Unit) {
