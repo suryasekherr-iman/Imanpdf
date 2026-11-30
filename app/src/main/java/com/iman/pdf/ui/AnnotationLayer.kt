@@ -447,6 +447,9 @@ private fun PickMenu(
     FloatingMarkMenu(centre * layer.width, top * layer.height, below) {
         when (pick) {
             is Pick.Text -> SelectionMenu(
+                color = annot.color,
+                opacity = annot.opacity,
+                onColorStyle = { color, opacity -> annot.setTextMarkStyle(color, opacity) },
                 onMark = { kind -> annot.addFromSelection(page, kind, areas) },
                 onCopy = { copy(TextSelection.text(lines, pick.from, pick.to)) }
             )
