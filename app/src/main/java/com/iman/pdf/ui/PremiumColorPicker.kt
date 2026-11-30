@@ -6,6 +6,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -75,6 +76,9 @@ internal fun PremiumColorPickerDialog(
     var hText by remember(initialColor) { mutableStateOf(hue.toInt().toString()) }
     var sText by remember(initialColor) { mutableStateOf((saturation * 100).toInt().toString()) }
     var lText by remember(initialColor) { mutableStateOf((lightness * 100).toInt().toString()) }
+    var rText by remember(initialColor) { mutableStateOf(AndroidColor.red(initialColor).toString()) }
+    var gText by remember(initialColor) { mutableStateOf(AndroidColor.green(initialColor).toString()) }
+    var bText by remember(initialColor) { mutableStateOf(AndroidColor.blue(initialColor).toString()) }
     var recent by remember {
         mutableStateOf(readColors(prefs.getString("recent", "").orEmpty()).take(12))
     }
@@ -92,6 +96,16 @@ internal fun PremiumColorPickerDialog(
         hText = hue.toInt().toString()
         sText = (saturation * 100).toInt().toString()
         lText = (lightness * 100).toInt().toString()
+        rText = AndroidColor.red(selected).toString()
+        gText = AndroidColor.green(selected).toString()
+        bText = AndroidColor.blue(selected).toString()
+    }
+
+    fun applyRgb() {
+        val r = rText.toIntOrNull() ?: return
+        val g = gText.toIntOrNull() ?: return
+        val b = bText.toIntOrNull() ?: return
+        setColor(AndroidColor.rgb(r.coerceIn(0, 255), g.coerceIn(0, 255), b.coerceIn(0, 255)))
     }
 
     fun applyHsl() {
@@ -125,7 +139,7 @@ internal fun PremiumColorPickerDialog(
                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = androidx.compose.ui.Alignment.Center) {
                     Canvas(
                         modifier = Modifier.size(224.dp).pointerInput(Unit) {
-                            detectTapGestures { point ->
+                            fun updateWheel(point: Offset) {
                                 val cx = size.width / 2f
                                 val cy = size.height / 2f
                                 val dx = point.x - cx
@@ -136,6 +150,15 @@ internal fun PremiumColorPickerDialog(
                                 val newSat = (distance / radius).coerceIn(0f, 1f)
                                 setColor(AndroidColor.HSVToColor(floatArrayOf(newHue, newSat, 1f)))
                             }
+                            detectTapGestures(onTap = ::updateWheel)
+                        }.pointerInput(Unit) {
+                            detectDragGestures(
+                                onDragStart = ::updateWheel,
+                                onDrag = { change, _ ->
+                                    change.consume()
+                                    updateWheel(change.position)
+                                }
+                            )
                         }
                     ) {
                         val radius = size.minDimension / 2f
@@ -148,8 +171,9 @@ internal fun PremiumColorPickerDialog(
                             ),
                             radius = radius
                         )
-                        val angle = hue * PI.toFloat() / 180f
-                        val markerRadius = saturation * radius
+                        val hsv = rgbToHsv(selected)
+                        val angle = hsv.first * PI.toFloat() / 180f
+                        val markerRadius = hsv.second * radius
                         val marker = Offset(
                             center.x + cos(angle) * markerRadius,
                             center.y + sin(angle) * markerRadius
@@ -179,6 +203,14 @@ internal fun PremiumColorPickerDialog(
                     HslField("S%", sText, { sText = it.filter(Char::isDigit).take(3) }, Modifier.weight(1f))
                     HslField("L%", lText, { lText = it.filter(Char::isDigit).take(3) }, Modifier.weight(1f))
                     TextButton(onClick = { applyHsl() }) { Text("Set") }
+                }
+
+                Text("RGB values", style = MaterialTheme.typography.labelMedium)
+                Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    HslField("R", rText, { rText = it.filter(Char::isDigit).take(3) }, Modifier.weight(1f))
+                    HslField("G", gText, { gText = it.filter(Char::isDigit).take(3) }, Modifier.weight(1f))
+                    HslField("B", bText, { bText = it.filter(Char::isDigit).take(3) }, Modifier.weight(1f))
+                    TextButton(onClick = { applyRgb() }) { Text("Set") }
                 }
 
                 Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
@@ -262,6 +294,12 @@ private fun ColorSwatches(colors: List<Int>, selected: Int, onSelect: (Int) -> U
 
 private fun readColors(raw: String): List<Int> =
     raw.split(",").mapNotNull { it.toIntOrNull() }.distinct()
+
+private fun rgbToHsv(color: Int): Pair<Float, Float> {
+    val hsv = FloatArray(3)
+    AndroidColor.colorToHSV(color, hsv)
+    return hsv[0] to hsv[1]
+}
 
 private fun rgbToHsl(color: Int): Triple<Float, Float, Float> {
     val r = AndroidColor.red(color) / 255f
