@@ -1,12 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Plain backdrop shown for the moment before the splash video starts -->
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Full black background -->
-    <item android:drawable="@android:color/black" />
-
-    <!-- Centered logo -->
-    <item>
-        <bitmap
-            android:gravity="center"
-            android:src="@drawable/iman_logo" />
-    </item>
+    <item android:drawable="@color/splash_backdrop" />
 </layer-list>

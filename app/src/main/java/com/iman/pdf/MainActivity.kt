@@ -7,7 +7,6 @@ import android.os.SystemClock
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.layout.Box
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -25,7 +24,6 @@ import com.iman.pdf.ui.LockScreen
 import com.iman.pdf.ui.MainScreen
 import com.iman.pdf.ui.theme.ImanTheme
 import com.iman.pdf.ui.theme.ThemeMode
-import kotlinx.coroutines.delay
 
 private const val RELOCK_AFTER_MS = 30_000L
 
@@ -78,13 +76,6 @@ class MainActivity : FragmentActivity() {
                 var splash by rememberSaveable { mutableStateOf(showSplashFirst) }
                 var locked by rememberSaveable { mutableStateOf(AppLock.isEnabled(context)) }
 
-                LaunchedEffect(Unit) {
-                    if (splash) {
-                        delay(600)
-                        splash = false
-                    }
-                }
-
                 val lifecycle = LocalLifecycleOwner.current.lifecycle
                 DisposableEffect(lifecycle) {
                     var stoppedAt = 0L
@@ -107,7 +98,7 @@ class MainActivity : FragmentActivity() {
                 }
 
                 if (splash) {
-                    AppSplash()
+                    AppSplash(onFinished = { splash = false })
                 } else {
                     Box {
                         MainScreen(incomingUri = incoming)
