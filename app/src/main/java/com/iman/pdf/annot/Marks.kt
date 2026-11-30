@@ -183,6 +183,15 @@ class AnnotController {
         markKind(tool)?.let { saveStyle(it, color, opacity) }
     }
 
+    /** Applies one shared color-engine choice to future highlight, underline and strike marks. */
+    fun setTextMarkStyle(newColor: Int, newOpacity: Float) {
+        color = newColor
+        opacity = newOpacity.coerceIn(0.05f, 1f)
+        saveStyle(0, color, opacity)
+        saveStyle(1, color, opacity)
+        saveStyle(2, color, opacity)
+    }
+
     fun addFromSelection(page: Int, kind: Int, areas: List<MarkRect>) {
         pick = null
         if (areas.isEmpty()) return
