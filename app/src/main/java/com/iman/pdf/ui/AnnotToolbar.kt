@@ -95,7 +95,6 @@ fun AnnotToolbar(
     var symbolsOpen by remember { mutableStateOf(false) }
     var typed by remember { mutableStateOf("") }
     var customColorOpen by remember { mutableStateOf(false) }
-    var customHex by remember { mutableStateOf("") }
 
     LaunchedEffect(Unit) {
         if (annot.signature == null) {
@@ -399,52 +398,18 @@ fun AnnotToolbar(
 
 
     if (customColorOpen) {
-        AlertDialog(
-            onDismissRequest = { customColorOpen = false },
-            title = { Text("Custom color") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier.size(38.dp).clip(CircleShape)
-                                .background(Color(annot.color))
-                                .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
-                        )
-                        Text("  Preview", style = MaterialTheme.typography.bodyMedium)
-                    }
-                    OutlinedTextField(
-                        value = customHex,
-                        onValueChange = { value ->
-                            customHex = value.filter {
-                                it.isDigit() || it.lowercaseChar() in 'a'..'f'
-                            }.take(6).uppercase()
-                        },
-                        label = { Text("HEX color") },
-                        prefix = { Text("#") },
-                        singleLine = true,
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii)
-                    )
-                    Text("Enter 6 characters, for example 1473E6",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant)
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    enabled = customHex.length == 6,
-                    onClick = {
-                        customHex.toLongOrNull(16)?.let {
-                            annot.color = (0xFF000000L or it).toInt()
-                        }
-                        customColorOpen = false
-                    }
-                ) { Text("Apply") }
-            },
-            dismissButton = {
-                TextButton(onClick = { customColorOpen = false }) { Text("Cancel") }
+        PremiumColorPickerDialog(
+            initialColor = annot.color,
+            initialOpacity = annot.opacity,
+            onDismiss = { customColorOpen = false },
+            onApply = { color, opacity ->
+                annot.color = color
+                annot.opacity = opacity
+                customColorOpen = false
             }
         )
     }
+
     if (annot.needSignature) {
         SignaturePadDialog(
             onSave = { data ->
