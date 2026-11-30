@@ -216,6 +216,17 @@ fun AnnotToolbar(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant)
                 }
+                OutlinedButton(
+                    onClick = { customColorOpen = true },
+                    modifier = Modifier.fillMaxWidth().padding(top = 5.dp)
+                ) {
+                    Box(
+                        modifier = Modifier.size(20.dp).clip(CircleShape)
+                            .background(Color(annot.color))
+                            .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
+                    )
+                    Text("  Open Color Studio")
+                }
                 val textTool = annot.tool == AnnotTool.HIGHLIGHT ||
                     annot.tool == AnnotTool.UNDERLINE || annot.tool == AnnotTool.STRIKE
                 palette.chunked(if (textTool) palette.size else 6).forEach { colorRow ->
@@ -241,19 +252,6 @@ fun AnnotToolbar(
                             )
                         }
                     }
-                }
-                OutlinedButton(
-                    onClick = {
-                        customColorOpen = true
-                    },
-                    modifier = Modifier.padding(top = 3.dp)
-                ) {
-                    Box(
-                        modifier = Modifier.size(18.dp).clip(CircleShape)
-                            .background(Color(annot.color))
-                            .border(1.dp, MaterialTheme.colorScheme.outline, CircleShape)
-                    )
-                    Text("  Custom color")
                 }
                 Surface(
                     modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
