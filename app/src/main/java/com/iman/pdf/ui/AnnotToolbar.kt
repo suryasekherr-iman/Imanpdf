@@ -244,7 +244,6 @@ fun AnnotToolbar(
                 }
                 OutlinedButton(
                     onClick = {
-                        customHex = "%06X".format(0xFFFFFF and annot.color)
                         customColorOpen = true
                     },
                     modifier = Modifier.padding(top = 3.dp)
