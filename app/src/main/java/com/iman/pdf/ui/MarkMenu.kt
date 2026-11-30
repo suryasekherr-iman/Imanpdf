@@ -24,6 +24,10 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -105,6 +109,7 @@ internal fun ExistingMarkMenu(
     onCopy: () -> Unit,
     onDelete: () -> Unit
 ) {
+    var pickerOpen by remember { mutableStateOf(false) }
     Column(horizontalAlignment = Alignment.CenterHorizontally) {
         Row(
             modifier = Modifier.padding(4.dp),
@@ -145,7 +150,25 @@ internal fun ExistingMarkMenu(
             MenuAction(Icons.Outlined.Delete, "Delete", onDelete)
         }
     }
-}
+        Text(
+            "More colors",
+            modifier = Modifier.clickable { pickerOpen = true }.padding(horizontal = 12.dp, vertical = 8.dp),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary
+        )
+    }
+    if (pickerOpen) {
+        PremiumColorPickerDialog(
+            initialColor = color,
+            initialOpacity = opacity,
+            onDismiss = { pickerOpen = false },
+            onApply = { selectedColor, selectedOpacity ->
+                onColor(selectedColor)
+                onOpacity(selectedOpacity)
+                pickerOpen = false
+            }
+        )
+    }
 
 @Composable
 private fun MenuAction(icon: ImageVector, label: String, onClick: () -> Unit) {
