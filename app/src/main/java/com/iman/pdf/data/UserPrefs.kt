@@ -3,7 +3,7 @@ package com.iman.pdf.data
 import android.content.Context
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
-import androidx.datastore.preferences.core.floatPreferencesKey
+import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import kotlinx.coroutines.flow.Flow
@@ -19,8 +19,8 @@ class UserPrefs(private val context: Context) {
     private val photoKey = stringPreferencesKey("photo_path")
     private val readingModeKey = stringPreferencesKey("reading_mode")
     private val transitionKey = stringPreferencesKey("page_transition")
-    private val ttsSpeedKey = floatPreferencesKey("tts_speed")
-    private val ttsVoiceKey = stringPreferencesKey("tts_voice")
+    private val ttsSpeedIndexKey = intPreferencesKey("tts_speed_index")
+    private val ttsVoiceIndexKey = intPreferencesKey("tts_voice_index")
     private val hideRecentKey = booleanPreferencesKey("hide_recent")
 
     val userName: Flow<String> =
@@ -35,19 +35,34 @@ class UserPrefs(private val context: Context) {
     val photoPath: Flow<String> =
         context.dataStore.data.map { it[photoKey] ?: "" }
 
+    /** "normal", "night" or "sepia". */
     val readingMode: Flow<String> =
-        context.dataStore.data.map { it[readingModeKey] ?: "NORMAL" }
+        context.dataStore.data.map { prefs ->
+            when (prefs[readingModeKey]?.lowercase()) {
+                "night" -> "night"
+                "sepia" -> "sepia"
+                else -> "normal"
+            }
+        }
 
+    /** "continuous" or "snap" (page by page). */
     val pageTransition: Flow<String> =
-        context.dataStore.data.map { it[transitionKey] ?: "CONTINUOUS" }
+        context.dataStore.data.map { prefs ->
+            when (prefs[transitionKey]) {
+                "PAGE", "snap" -> "snap"
+                else -> "continuous"
+            }
+        }
 
-    val ttsSpeed: Flow<Float> =
-        context.dataStore.data.map { it[ttsSpeedKey] ?: 1f }
+    /** Index into the Read aloud speed list: 0.75x, 1x, 1.25x, 1.5x, 2x. */
+    val ttsSpeedIndex: Flow<Int> =
+        context.dataStore.data.map { it[ttsSpeedIndexKey] ?: 1 }
 
-    val ttsVoice: Flow<String> =
-        context.dataStore.data.map { it[ttsVoiceKey] ?: "system" }
+    /** Index into the Read aloud voice list: system, English, Hindi, Bengali. */
+    val ttsVoiceIndex: Flow<Int> =
+        context.dataStore.data.map { it[ttsVoiceIndexKey] ?: 0 }
 
-    val hideRecent: Flow<Boolean> =
+    val hideRecentDocuments: Flow<Boolean> =
         context.dataStore.data.map { it[hideRecentKey] ?: false }
 
     suspend fun setUserName(value: String) {
@@ -74,15 +89,15 @@ class UserPrefs(private val context: Context) {
         context.dataStore.edit { it[transitionKey] = value }
     }
 
-    suspend fun setTtsSpeed(value: Float) {
-        context.dataStore.edit { it[ttsSpeedKey] = value }
+    suspend fun setTtsSpeedIndex(value: Int) {
+        context.dataStore.edit { it[ttsSpeedIndexKey] = value }
     }
 
-    suspend fun setTtsVoice(value: String) {
-        context.dataStore.edit { it[ttsVoiceKey] = value }
+    suspend fun setTtsVoiceIndex(value: Int) {
+        context.dataStore.edit { it[ttsVoiceIndexKey] = value }
     }
 
-    suspend fun setHideRecent(value: Boolean) {
+    suspend fun setHideRecentDocuments(value: Boolean) {
         context.dataStore.edit { it[hideRecentKey] = value }
     }
 }

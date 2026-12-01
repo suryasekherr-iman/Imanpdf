@@ -70,6 +70,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 
+// Values must match what ViewerScreen / ViewerReading read.
 private val themeOptions = listOf("SYSTEM" to "System", "LIGHT" to "Light", "DARK" to "Dark")
 private val languageOptions = listOf(
     "system" to "System",
@@ -78,26 +79,28 @@ private val languageOptions = listOf(
     "hi" to "हिन्दी"
 )
 private val readingOptions = listOf(
-    "NORMAL" to "Normal",
-    "NIGHT" to "Night",
-    "SEPIA" to "Sepia"
+    "normal" to "Normal",
+    "night" to "Night",
+    "sepia" to "Sepia"
 )
 private val transitionOptions = listOf(
-    "CONTINUOUS" to "Continuous",
-    "PAGE" to "Page by page"
+    "continuous" to "Continuous",
+    "snap" to "Page by page"
 )
+// Index into the speed list in ViewerReading: 0.75x, 1x, 1.25x, 1.5x, 2x
 private val speedOptions = listOf(
-    0.75f to "0.75x",
-    1f to "1x",
-    1.25f to "1.25x",
-    1.5f to "1.5x",
-    2f to "2x"
+    0 to "0.75x",
+    1 to "1x",
+    2 to "1.25x",
+    3 to "1.5x",
+    4 to "2x"
 )
+// Index into the voice list in ViewerReading: system, en, hi, bn
 private val voiceOptions = listOf(
-    "system" to "System",
-    "en" to "English",
-    "hi" to "Hindi",
-    "bn" to "Bengali"
+    0 to "System",
+    1 to "English",
+    2 to "Hindi",
+    3 to "Bengali"
 )
 
 private fun applyLocale(code: String) {
@@ -137,11 +140,11 @@ fun SettingsScreen(onBack: () -> Unit) {
     val theme by prefs.themeMode.collectAsState(initial = "SYSTEM")
     val language by prefs.language.collectAsState(initial = "system")
     val photo by prefs.photoPath.collectAsState(initial = "")
-    val reading by prefs.readingMode.collectAsState(initial = "NORMAL")
-    val transition by prefs.pageTransition.collectAsState(initial = "CONTINUOUS")
-    val speed by prefs.ttsSpeed.collectAsState(initial = 1f)
-    val voice by prefs.ttsVoice.collectAsState(initial = "system")
-    val hideRecent by prefs.hideRecent.collectAsState(initial = false)
+    val reading by prefs.readingMode.collectAsState(initial = "normal")
+    val transition by prefs.pageTransition.collectAsState(initial = "continuous")
+    val speedIndex by prefs.ttsSpeedIndex.collectAsState(initial = 1)
+    val voiceIndex by prefs.ttsVoiceIndex.collectAsState(initial = 0)
+    val hideRecent by prefs.hideRecentDocuments.collectAsState(initial = false)
 
     var nameField by remember { mutableStateOf("") }
     var cacheBytes by remember { mutableLongStateOf(0L) }
@@ -261,13 +264,13 @@ fun SettingsScreen(onBack: () -> Unit) {
 
             // Read aloud
             SettingCard(icon = Icons.Outlined.VolumeUp, title = "Read aloud: default speed") {
-                ChoiceRow(speedOptions, speed) { value ->
-                    scope.launch { prefs.setTtsSpeed(value) }
+                ChoiceRow(speedOptions, speedIndex) { value ->
+                    scope.launch { prefs.setTtsSpeedIndex(value) }
                 }
             }
             SettingCard(icon = Icons.Outlined.Mic, title = "Read aloud: default voice") {
-                ChoiceRow(voiceOptions, voice) { value ->
-                    scope.launch { prefs.setTtsVoice(value) }
+                ChoiceRow(voiceOptions, voiceIndex) { value ->
+                    scope.launch { prefs.setTtsVoiceIndex(value) }
                 }
             }
 
@@ -334,7 +337,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                     Switch(
                         checked = hideRecent,
                         onCheckedChange = { value ->
-                            scope.launch { prefs.setHideRecent(value) }
+                            scope.launch { prefs.setHideRecentDocuments(value) }
                         }
                     )
                 }
