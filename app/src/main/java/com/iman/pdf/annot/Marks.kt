@@ -303,6 +303,22 @@ class AnnotController {
         }
     }
 
+    /** Puts the active tool back to its starting colour, opacity, thickness and text size. */
+    fun resetStyle() {
+        strokeWidth = 0.004f
+        textSize = 0.03f
+        symbolBold = false
+        symbolWeight = 1f
+        val kind = markKind(tool)
+        if (kind == null) {
+            select(tool)
+        } else {
+            color = defaultMarkColor(kind)
+            opacity = defaultMarkOpacity(kind)
+            saveStyle(kind, color, opacity)
+        }
+    }
+
     fun placeAt(page: Int, x: Float, y: Float) {
         when (tool) {
             AnnotTool.ERASE -> eraseAt(page, x, y)
