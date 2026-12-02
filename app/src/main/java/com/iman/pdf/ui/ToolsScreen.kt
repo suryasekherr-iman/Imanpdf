@@ -137,11 +137,7 @@ fun ToolsScreen(onToolClick: (ToolItem) -> Unit) {
 
 @Composable
 private fun ToolCard(tool: ToolItem, onClick: () -> Unit) {
-    val tint = when (tool.category) {
-        "Read" -> Color(0xFF7D96FF)
-        "Create" -> Color(0xFF4CD1A0)
-        else -> Color(0xFFFFA24C)
-    }
+    val tint = MaterialTheme.colorScheme.primary
 
     Column(
         modifier = Modifier
