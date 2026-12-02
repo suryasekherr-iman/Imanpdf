@@ -30,9 +30,9 @@ Audit on 2026-12-02 (main = 458988d). Engine: MuPDF 1.23.4 (render/edit/forms), 
 ## 4. Remaining / Next Tasks (To-Do)
 - [x] Task 1: Audit done (Section 3).
 - [ ] Task 2: Phone-test newest work (blue annotation panel/Color Studio, highlight, app lock, background read aloud, OCR). Color Studio bottom-action clipping fix committed; physical-device verification still pending.
-- [ ] Task 3: Known gaps: highlights not synced to Student Spaces; PRD items: Split/extract polish, OCR quality UX. Pick with the user.
+- [ ] Task 3: Known gaps: PRD items: Split/extract polish, OCR quality UX. Pick with the user.
 
 ## 5. Handoff Log (Updated Automatically by AI After Every Commit)
 - **Last AI Account Used:** ChatGPT project session
-- **Last Commit Summary:** Adjusted Color Studio Dialog window inset handling to prevent Cancel/Apply actions from being clipped at the bottom; updated project status.
+- **Last Commit Summary:** Saved highlights/underlines/strikes now sync into Student Spaces after each save (StudentSync.kt). Not build-verified yet.
 - **Exact Next Step for Next AI:** Build and phone-test Color Studio on a short-height Android device; confirm Cancel and Apply remain visible and functional.

@@ -73,7 +73,7 @@ fun ViewerScreen(
     val ocr = remember { ViewerOcr(context, scope, engine, documentId, listState) }
     val panels = remember { ViewerPanels(context, scope, engine, documentId, annot) }
     val reading = rememberViewerReading(engine, documentId, listState, ocr)
-    val saving = rememberViewerSaving(engine, annot, originalUri, fileName)
+    val saving = rememberViewerSaving(engine, annot, originalUri, fileName, documentId)
 
     val currentPage by remember { derivedStateOf { listState.firstVisibleItemIndex } }
 

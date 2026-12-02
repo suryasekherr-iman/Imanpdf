@@ -41,7 +41,8 @@ internal class ViewerSaving(
     private val context: Context,
     private val scope: CoroutineScope,
     private val engine: PdfEngine,
-    private val annot: AnnotController
+    private val annot: AnnotController,
+    private val documentId: String = ""
 ) {
     /** Where "Save to this PDF" writes; null when the original must not be overwritten. */
     var originalUri: Uri? = null
@@ -70,6 +71,9 @@ internal class ViewerSaving(
 
     private fun finishSave() {
         unsaved = false
+        if (documentId.isNotEmpty()) scope.launch {
+            com.iman.pdf.pdf.StudentSync.syncHighlights(context, engine, documentId, fileName)
+        }
         val next = afterSave
         afterSave = null
         next?.invoke()
@@ -231,11 +235,12 @@ internal fun rememberViewerSaving(
     engine: PdfEngine,
     annot: AnnotController,
     originalUri: Uri?,
-    fileName: String
+    fileName: String,
+    documentId: String = ""
 ): ViewerSaving {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val state = remember { ViewerSaving(context, scope, engine, annot) }
+    val state = remember { ViewerSaving(context, scope, engine, annot, documentId) }
     state.originalUri = originalUri
     state.fileName = fileName
     val launcher = rememberLauncherForActivityResult(
