@@ -1,6 +1,8 @@
 package com.iman.pdf.ui
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -37,10 +39,7 @@ import androidx.compose.material3.ScrollableTabRow
 import androidx.compose.material3.Text
 import androidx.compose.material3.Tab as TabItem
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
-import androidx.compose.runtime.setValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -49,6 +48,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 import com.iman.pdf.R
 
 data class ToolItem(
@@ -79,18 +79,16 @@ private val allTools = listOf(
 
 @Composable
 fun ToolsScreen(onToolClick: (ToolItem) -> Unit) {
-    var filter by rememberSaveable { mutableIntStateOf(0) }
+    // Keep the most-used categories adjacent in the requested order.
     val filters = listOf(
         R.string.tools_filter_all,
         R.string.tools_filter_read,
-        R.string.tools_filter_create,
-        R.string.tools_filter_edit
+        R.string.tools_filter_edit,
+        R.string.tools_filter_create
     )
-    val shown = if (filter == 0) {
-        allTools
-    } else {
-        allTools.filter { it.category == listOf("All", "Read", "Create", "Edit")[filter] }
-    }
+    val categories = listOf("All", "Read", "Edit", "Create")
+    val pagerState = rememberPagerState(pageCount = { filters.size })
+    val scope = rememberCoroutineScope()
 
     Column(
         modifier = Modifier
@@ -106,14 +104,16 @@ fun ToolsScreen(onToolClick: (ToolItem) -> Unit) {
         )
 
         ScrollableTabRow(
-            selectedTabIndex = filter,
+            selectedTabIndex = pagerState.currentPage,
             edgePadding = 0.dp,
             containerColor = Color.Transparent
         ) {
             filters.forEachIndexed { index, labelRes ->
                 TabItem(
-                    selected = filter == index,
-                    onClick = { filter = index },
+                    selected = pagerState.currentPage == index,
+                    onClick = {
+                        scope.launch { pagerState.animateScrollToPage(index) }
+                    },
                     text = { Text(stringResource(labelRes)) }
                 )
             }
@@ -121,15 +121,29 @@ fun ToolsScreen(onToolClick: (ToolItem) -> Unit) {
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        LazyVerticalGrid(
-            columns = GridCells.Fixed(2),
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 24.dp),
-            horizontalArrangement = Arrangement.spacedBy(12.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            items(shown, key = { it.id }) { tool ->
-                ToolCard(tool = tool, onClick = { onToolClick(tool) })
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier
+                .fillMaxSize()
+                .weight(1f),
+            key = { page -> categories[page] }
+        ) { page ->
+            val shown = if (page == 0) {
+                allTools
+            } else {
+                allTools.filter { it.category == categories[page] }
+            }
+
+            LazyVerticalGrid(
+                columns = GridCells.Fixed(2),
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(bottom = 24.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(shown, key = { it.id }) { tool ->
+                    ToolCard(tool = tool, onClick = { onToolClick(tool) })
+                }
             }
         }
     }
