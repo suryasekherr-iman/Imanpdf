@@ -32,6 +32,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.iman.pdf.R
+import com.iman.pdf.ui.theme.BrandBlue
 import com.iman.pdf.pdf.PdfActions
 import com.iman.pdf.pdf.PdfContentReplacement
 import com.iman.pdf.pdf.PdfEngine
@@ -232,9 +233,9 @@ fun EditPdfScreen(onBack: () -> Unit, onOpen: (Uri) -> Unit) {
                                     val top = (active.top - b.top) / b.height() * size.height
                                     val right = (active.right - b.left) / b.width() * size.width
                                     val bottom = (active.bottom - b.top) / b.height() * size.height
-                                    drawRect(Color(0x5533A1FF), Offset(left, top),
+                                    drawRect(BrandBlue.copy(alpha = 0.32f), Offset(left, top),
                                         androidx.compose.ui.geometry.Size(right - left, bottom - top))
-                                    drawRect(Color(0xFF1687E8), Offset(left, top),
+                                    drawRect(BrandBlue, Offset(left, top),
                                         androidx.compose.ui.geometry.Size(right - left, bottom - top),
                                         style = androidx.compose.ui.graphics.drawscope.Stroke(3.dp.toPx()))
                                 }
