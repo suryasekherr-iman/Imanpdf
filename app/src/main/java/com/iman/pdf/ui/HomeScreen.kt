@@ -104,17 +104,17 @@ import kotlinx.coroutines.launch
 private data class HomeQuickAction(val id: String, val titleRes: Int, val icon: ImageVector, val tint: Color)
 
 private val homeQuickActions = listOf(
-    HomeQuickAction("create_pdf", R.string.tool_create_pdf, Icons.Outlined.NoteAdd, Color(0xFFFF6B6B)),
-    HomeQuickAction("edit_pdf", R.string.tool_edit_pdf, Icons.Outlined.Edit, Color(0xFF7D96FF)),
-    HomeQuickAction("flashcards", R.string.tool_flashcards, Icons.Outlined.Style, Color(0xFFB388FF)),
-    HomeQuickAction("fill_sign", R.string.tool_fill_sign, Icons.Outlined.Gesture, Color(0xFFFFA24C)),
-    HomeQuickAction("export", R.string.tool_export_pdf, Icons.Outlined.Article, Color(0xFF4CD1A0)),
-    HomeQuickAction("organize", R.string.tool_organize, Icons.Outlined.ViewModule, Color(0xFF7D96FF)),
-    HomeQuickAction("combine", R.string.tool_combine, Icons.Outlined.MergeType, Color(0xFFFF6B6B)),
-    HomeQuickAction("compress", R.string.tool_compress, Icons.Outlined.Compress, Color(0xFF4CD1A0)),
-    HomeQuickAction("read_aloud", R.string.tool_read_aloud, Icons.Outlined.VolumeUp, Color(0xFF7D96FF)),
-    HomeQuickAction("password", R.string.tool_password, Icons.Outlined.Lock, Color(0xFFFFA24C)),
-    HomeQuickAction("view_all_tools", R.string.tools_view_all, Icons.Outlined.GridView, Color(0xFFB388FF))
+    HomeQuickAction("create_pdf", R.string.tool_create_pdf, Icons.Outlined.NoteAdd, Color(0xFF0233FF)),
+    HomeQuickAction("edit_pdf", R.string.tool_edit_pdf, Icons.Outlined.Edit, Color(0xFF0233FF)),
+    HomeQuickAction("flashcards", R.string.tool_flashcards, Icons.Outlined.Style, Color(0xFF0233FF)),
+    HomeQuickAction("fill_sign", R.string.tool_fill_sign, Icons.Outlined.Gesture, Color(0xFF0233FF)),
+    HomeQuickAction("export", R.string.tool_export_pdf, Icons.Outlined.Article, Color(0xFF0233FF)),
+    HomeQuickAction("organize", R.string.tool_organize, Icons.Outlined.ViewModule, Color(0xFF0233FF)),
+    HomeQuickAction("combine", R.string.tool_combine, Icons.Outlined.MergeType, Color(0xFF0233FF)),
+    HomeQuickAction("compress", R.string.tool_compress, Icons.Outlined.Compress, Color(0xFF0233FF)),
+    HomeQuickAction("read_aloud", R.string.tool_read_aloud, Icons.Outlined.VolumeUp, Color(0xFF0233FF)),
+    HomeQuickAction("password", R.string.tool_password, Icons.Outlined.Lock, Color(0xFF0233FF)),
+    HomeQuickAction("view_all_tools", R.string.tools_view_all, Icons.Outlined.GridView, Color(0xFF0233FF))
 )
 
 @Composable
