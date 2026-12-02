@@ -10,27 +10,26 @@ import androidx.compose.ui.graphics.Color
 enum class ThemeMode { SYSTEM, LIGHT, DARK }
 
 /** The Iman brand blue. Filled controls use it with white text. */
-val BrandBlue = Color(0xFF0333FF)
+val BrandBlue = Color(0xFF0233FF)
 
 /** A darker end of the brand blue, used for gradients. */
-val BrandBlueDeep = Color(0xFF0220B8)
+val BrandBlueDeep = Color(0xFF0233FF)
 
-// On black, the pure brand blue is too dim for text and thin icons, so the dark theme
-// uses a lighter tint of it as "primary" and the pure colour for filled containers.
+// The exact stakeholder brand blue is used consistently in both themes.
 private val DarkColors = darkColorScheme(
-    primary = Color(0xFF7D96FF),
-    onPrimary = Color(0xFF000B45),
+    primary = BrandBlue,
+    onPrimary = Color(0xFFFFFFFF),
     primaryContainer = BrandBlue,
     onPrimaryContainer = Color(0xFFFFFFFF),
     inversePrimary = BrandBlue,
-    secondary = Color(0xFFB4C0F5),
-    onSecondary = Color(0xFF111A47),
-    secondaryContainer = Color(0xFF17245F),
-    onSecondaryContainer = Color(0xFFDEE3FF),
-    tertiary = Color(0xFF8FD3FF),
-    onTertiary = Color(0xFF00344F),
-    tertiaryContainer = Color(0xFF004B70),
-    onTertiaryContainer = Color(0xFFCBE9FF),
+    secondary = BrandBlue,
+    onSecondary = Color(0xFFFFFFFF),
+    secondaryContainer = BrandBlue,
+    onSecondaryContainer = Color(0xFFFFFFFF),
+    tertiary = BrandBlue,
+    onTertiary = Color(0xFFFFFFFF),
+    tertiaryContainer = BrandBlue,
+    onTertiaryContainer = Color(0xFFFFFFFF),
     background = Color(0xFF000000),
     onBackground = Color(0xFFFFFFFF),
     surface = Color(0xFF000000),
@@ -50,17 +49,17 @@ private val DarkColors = darkColorScheme(
 private val LightColors = lightColorScheme(
     primary = BrandBlue,
     onPrimary = Color(0xFFFFFFFF),
-    primaryContainer = Color(0xFFDEE3FF),
-    onPrimaryContainer = Color(0xFF000F5C),
-    inversePrimary = Color(0xFFB9C5FF),
-    secondary = Color(0xFF45518A),
+    primaryContainer = BrandBlue,
+    onPrimaryContainer = Color(0xFFFFFFFF),
+    inversePrimary = BrandBlue,
+    secondary = BrandBlue,
     onSecondary = Color(0xFFFFFFFF),
-    secondaryContainer = Color(0xFFDEE3FF),
-    onSecondaryContainer = Color(0xFF000F5C),
-    tertiary = Color(0xFF00658F),
+    secondaryContainer = BrandBlue,
+    onSecondaryContainer = Color(0xFFFFFFFF),
+    tertiary = BrandBlue,
     onTertiary = Color(0xFFFFFFFF),
-    tertiaryContainer = Color(0xFFC8E6FF),
-    onTertiaryContainer = Color(0xFF001E2F),
+    tertiaryContainer = BrandBlue,
+    onTertiaryContainer = Color(0xFFFFFFFF),
     background = Color(0xFFFFFFFF),
     onBackground = Color(0xFF111111),
     surface = Color(0xFFF4F4F4),
