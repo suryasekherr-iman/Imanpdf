@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
@@ -149,41 +150,50 @@ internal fun PremiumColorPickerDialog(
             color = MaterialTheme.colorScheme.background,
             contentColor = MaterialTheme.colorScheme.onBackground
         ) {
-            Column(modifier = Modifier.fillMaxSize()) {
-                StudioHeader(
-                    favorite = color.argb in favorites,
-                    onClose = onDismiss,
-                    onFavorite = {
-                        favorites = if (color.argb in favorites) {
-                            favorites - color.argb
-                        } else {
-                            (favorites + color.argb).takeLast(24)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .safeDrawingPadding()
+            ) {
+                Column(modifier = Modifier.fillMaxSize()) {
+                    StudioHeader(
+                        favorite = color.argb in favorites,
+                        onClose = onDismiss,
+                        onFavorite = {
+                            favorites = if (color.argb in favorites) {
+                                favorites - color.argb
+                            } else {
+                                (favorites + color.argb).takeLast(24)
+                            }
+                            prefs.edit().putString("favorites", favorites.joinToString(",")).apply()
                         }
-                        prefs.edit().putString("favorites", favorites.joinToString(",")).apply()
-                    }
-                )
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .fillMaxWidth()
-                        .verticalScroll(rememberScrollState())
-                        .padding(horizontal = 22.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(18.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    HexRow(color, initialColor)
-                    ColorWheel(color)
-                    BrightnessRow(color)
-                    OpacityRow(color.argb, opacity) { opacity = it }
-                    ValueBoxes(color, opacity) { opacity = it }
-                    SwatchGrid("Recent Colors", "Applied colors appear here", recent, color.argb) {
-                        color.setRgb(it)
-                    }
-                    SwatchGrid("Favorites", "Tap the star to save a color", favorites, color.argb) {
-                        color.setRgb(it)
+                    )
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .fillMaxWidth()
+                            .verticalScroll(rememberScrollState())
+                            // Keep the final scrollable content clear of the pinned action bar.
+                            .padding(horizontal = 22.dp, vertical = 8.dp)
+                            .padding(bottom = 76.dp),
+                        verticalArrangement = Arrangement.spacedBy(18.dp),
+                        horizontalAlignment = Alignment.CenterHorizontally
+                    ) {
+                        HexRow(color, initialColor)
+                        ColorWheel(color)
+                        BrightnessRow(color)
+                        OpacityRow(color.argb, opacity) { opacity = it }
+                        ValueBoxes(color, opacity) { opacity = it }
+                        SwatchGrid("Recent Colors", "Applied colors appear here", recent, color.argb) {
+                            color.setRgb(it)
+                        }
+                        SwatchGrid("Favorites", "Tap the star to save a color", favorites, color.argb) {
+                            color.setRgb(it)
+                        }
                     }
                 }
                 StudioActions(
+                    modifier = Modifier.align(Alignment.BottomCenter),
                     onCancel = onDismiss,
                     onApply = {
                         recent = (listOf(color.argb) + recent.filter { it != color.argb }).take(12)
@@ -555,9 +565,13 @@ private fun SwatchGrid(
 }
 
 @Composable
-private fun StudioActions(onCancel: () -> Unit, onApply: () -> Unit) {
+private fun StudioActions(
+    modifier: Modifier = Modifier,
+    onCancel: () -> Unit,
+    onApply: () -> Unit
+) {
     Row(
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 10.dp),
+        modifier = modifier.fillMaxWidth().padding(horizontal = 22.dp, vertical = 10.dp),
         horizontalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Surface(
