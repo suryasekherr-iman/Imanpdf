@@ -183,7 +183,7 @@ fun ImagesToPdfScreen(
                                 Icon(
                                     imageVector = Icons.Outlined.Image,
                                     contentDescription = null,
-                                    tint = Color(0xFF4CD1A0)
+                                    tint = MaterialTheme.colorScheme.primary
                                 )
                                 Text(
                                     text = (index + 1).toString() + ". " + item.name,
