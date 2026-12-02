@@ -14,6 +14,16 @@ This plan separates what is present in the current repository from the larger PR
 | Zoom | Zoom factor is saved independently for each document | Pinch PDF A to about 2x, leave and reopen; open PDF B at default zoom | A returns near 2x; B remains at its own zoom |
 | Same-name documents | Position, zoom and bookmarks must not collide when two different PDFs share a filename | Open two different PDFs both named sample.pdf; set different pages/zoom/bookmarks | Each document restores its own state |
 
+## Brand color verification
+
+1. Confirm the exact brand color is `#0233FF` (RGB 2, 51, 255).
+2. Check primary buttons, selected navigation items, sliders, active controls and quick actions across Home, Create, Tools, Files, Settings and PDF tools.
+3. Check Android status and navigation bars on API 29+ in both light and dark system modes.
+4. In Edit PDF, drag-select an area and confirm the selection fill and outline use the brand blue.
+5. Confirm semantic colors remain distinct: destructive/error states, starred-file indicators, PDF search/read-aloud highlights, annotation palette choices and signature ink.
+
+**Pass:** brand accents use the exact blue in light/dark modes, text/icons remain legible, and semantic or user-selected PDF colors are unchanged.
+
 ## Existing screen and behavior checks
 
 ### 1. Launch and Home
