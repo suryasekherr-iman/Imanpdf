@@ -18,14 +18,21 @@
 4. **Update Before Commit:** Before finishing any session or committing changes, **you MUST update Section 3, Section 4, and Section 5** of this `STATUS.md` file so the next AI agent knows the exact state of the project.
 
 ## 3. Completed Features (Current State)
-- *Initial Audit Pending:* (Next AI agent: On your first run, scan `app/src/` and `docs/` and list all already-built screens, PDF tools, and features right here.)
+Audit on 2026-12-02 (main = 458988d). Engine: MuPDF 1.23.4 (render/edit/forms), PdfBox-Android (text/search/organize helpers), ML Kit OCR (Latin + Devanagari). minSdk 29, no INTERNET permission, AGPL-3.0.
+- **Launch/Home:** video splash, Home (Recent/Starred/On device pager, grid/list, select mode, search + history + voice, profile photo, hide recent), Add-file sheet, Files tab, Create tab, Tools tab (filters), Student Spaces.
+- **Viewer:** continuous/page-by-page scroll, focal pinch/double-tap zoom, page pill, search with match highlight, bookmarks + TOC, comment list, last page/zoom restore, night/sepia modes, customizable bottom bar, Adobe-style menu.
+- **Annotate/Sign:** highlight, underline, strikethrough, draw, eraser, text, note, sign, tick, cross, date, undo/redo, long-press text selection, new blue annotation panel + Color Studio, AcroForm fill, typed/imported signatures.
+- **PDF tools:** combine, split, organize (rotate/delete/reorder/duplicate/extract/insert), crop, compress, password set/remove, create PDF from images, scan, Edit PDF (text/image overlay), export (txt/JPG), print, share, save a copy.
+- **Read/Study:** Liquid mode, Read aloud (speed 0.5-3x, voices, background service), OCR, flashcard/Student Spaces.
+- **Security/Settings:** app lock (PIN/pattern/biometric), theme, language (en/hi/bn), reading mode, page transition, clear cache.
+- **CI:** .github/workflows/build.yml (lint, unit tests, APK).
 
 ## 4. Remaining / Next Tasks (To-Do)
-- [ ] **Task 1 (Auto-Audit):** Scan `app/` and `docs/` to populate Section 3 with all existing features and identify incomplete/pending modules.
-- [ ] **Task 2:** [Continue building the next pending PDF feature / UI screen]
-- [ ] **Task 3:** [Final testing, UI polish, and build verification]
+- [x] Task 1: Audit done (Section 3).
+- [ ] Task 2: Phone-test newest work (blue annotation panel/Color Studio, highlight, app lock, background read aloud, OCR).
+- [ ] Task 3: Known gaps: highlights not synced to Student Spaces; Edit PDF image stamp may show "Draft"; PRD items: Split/extract polish, OCR quality UX. Pick with the user.
 
 ## 5. Handoff Log (Updated Automatically by AI After Every Commit)
-- **Last AI Account Used:** Initial Setup
-- **Last Commit Summary:** Created `STATUS.md` to synchronize multiple ChatGPT and Claude accounts.
-- **Exact Next Step for Next AI:** Read `app/` and `docs/`, update Section 3 with current features, and ask the user which pending feature to build next.
+- **Last AI Account Used:** Claude (claude.ai Project session)
+- **Last Commit Summary:** Filled STATUS.md sections 3-5 after repo audit.
+- **Exact Next Step for Next AI:** Ask the user which item in Section 4 Task 2/3 to do next; do not start before he says.
