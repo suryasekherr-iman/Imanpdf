@@ -18,22 +18,25 @@
 4. **Update Before Commit:** Whenever any code, UI, feature, setting, asset, or documentation is changed, edited, added, or removed, record the change in this `STATUS.md`. Before finishing the session or committing changes, update Sections 3, 4, and 5 so the next AI agent knows the exact project state. This is mandatory for every change, however small.
 
 ## 3. Completed Features (Current State)
-Audit on 2026-12-02 (main = 458988d). Engine: MuPDF 1.23.4 (render/edit/forms), PdfBox-Android (text/search/organize helpers), ML Kit OCR (Latin + Devanagari). minSdk 29, no INTERNET permission, AGPL-3.0.
+Audit on 2026-12-02 (main; latest verified source commit before this status update: `31622b3`). Engine: MuPDF 1.23.4 (render/edit/forms), PdfBox-Android (text/search/organize helpers), ML Kit OCR (Latin + Devanagari). minSdk 29, no INTERNET permission, AGPL-3.0.
 - **Launch/Home:** video splash, Home (Recent/Starred/On device pager, grid/list, select mode, search + history + voice, profile photo, hide recent), Add-file sheet, Files tab, Create tab, Tools tab (filters), Student Spaces. Brand color standardized to exact electric blue `#0233FF` (RGB 2, 51, 255) in Material light/dark primary theme, Home/Create quick-action accents, Tools cards, Images-to-PDF accent, Edit PDF selection overlay, and Android status/navigation bars (all resource variants).
 - **Viewer:** continuous/page-by-page scroll, focal pinch/double-tap zoom, page pill, search with match highlight, bookmarks + TOC, comment list, last page/zoom restore, night/sepia modes, customizable bottom bar, Adobe-style menu.
 - **Annotate/Sign:** highlight, underline, strikethrough, draw, eraser, text, note, sign, tick, cross, date, undo/redo, long-press text selection, new blue annotation panel + Color Studio (Cancel/Apply pinned to bottom inside safe drawing area; editor content scrolls independently), AcroForm fill, typed/imported signatures.
 - **PDF tools:** combine, split, organize (rotate/delete/reorder/duplicate/extract/insert), crop, compress, password set/remove, create PDF from images, scan, Edit PDF (text/image overlay), export (txt/JPG), print, share, save a copy.
 - **Read/Study:** Liquid mode, Read aloud (speed 0.5-3x, voices, background service), OCR, flashcard/Student Spaces.
 - **Security/Settings:** App Lock settings UI restored with PIN (4–8 digits, confirmation), pattern (minimum 4 dots, confirmation), and device biometric unlock (BIOMETRIC_STRONG; fingerprint/face where supported); authenticated lock removal; existing salted PIN hash, failed-attempt cooldown, secure-window protection and relock behavior retained. Theme, language (en/hi/bn), reading mode, page transition, clear cache.
-- **CI:** .github/workflows/build.yml (lint, unit tests, APK).
+- **CI / Build:** Latest source commit `31622b3` passed GitHub Actions run #715: `lintDebug`, `testDebugUnitTest`, `assembleDebug`, and `assembleDebugAndroidTest`; APK upload and nightly release publication also succeeded. APK: https://github.com/suryasekherr-iman/Imanpdf/releases/download/nightly/app-debug.apk
 
 ## 4. Remaining / Next Tasks (To-Do)
 - [x] Task 1: Audit done (Section 3).
-- [ ] Task 2: Phone-test newest work (blue annotation panel/Color Studio, highlight, restored App Lock settings, background read aloud, OCR) and verify the brand-blue UI in light/dark themes, including system bars and Edit PDF selection. Brand-blue rollout now covers all audited app accent surfaces; CI for the latest commit pending.
-- [ ] Task 3: Known gaps: PRD items: Split/extract polish, OCR quality UX. Pick with the user.
+- [x] Task 2A: Verify latest source commit `31622b3` in GitHub Actions. Build, lint, unit tests, Android test APK assembly, APK artifact upload, and nightly release publication all succeeded.
+- [ ] Task 2B: Phone-test newest work (blue annotation panel/Color Studio, highlight, restored App Lock settings, background read aloud, OCR) and verify brand-blue UI in light/dark themes, including system bars and Edit PDF selection. This requires a physical/emulated Android device; CI cannot verify touch behavior or device biometric availability.
+- [ ] Task 3: Known gaps from PRD: Split/extract polish and OCR quality UX. Pick the next feature with the user after device testing.
 
-## 5. Handoff Log (Updated Automatically by AI After Every Commit)
+## 5. Handoff Log
 - **Last AI Account Used:** ChatGPT project session
-- **Last Commit Summary:** Continued brand-blue rollout: Edit PDF selection fill/outline now use `#0233FF`; added canonical `iman_brand_blue` resource; Android status and navigation bars use it across day/night and API 31+ theme resources. Added brand-color regression checks to `docs/FEATURE_TEST_PLAN.md`. Preserved semantic red/yellow indicators, PDF search/read-aloud highlights, annotation palette colors, and signature ink.
-- **Exact Next Step for Next AI:** Check the GitHub Actions run for the latest commit and fix any compile/lint/test failures. Phone-test light/dark mode, system bars, Edit PDF selection, App Lock, and existing PDF annotation/search/read-aloud colors.
+- **Last Verified Build:** GitHub Actions run #715, commit `31622b3b6ad1c0033e5c1a31cd7821abd32e1bce`, completed 2026-12-02 with conclusion `success`. All build/test/lint and APK publishing steps passed.
+- **Last APK:** Nightly release asset `app-debug.apk` (uploaded 2026-12-02); URL above.
+- **This Session:** Verified latest commit's workflow and job steps; confirmed APK artifact and nightly release. Updated this status file to record CI verification. No application source code changed.
+- **Exact Next Step for Next AI:** Phone-test Task 2B on Android: light/dark brand-blue surfaces, system bars, Edit PDF selection, annotation panel Cancel/Apply, App Lock PIN/pattern/biometric, Read Aloud background playback, OCR, and existing PDF annotation/search/read-aloud colors. Then address PRD gaps in Task 3.
 - **Standing User Instruction:** Every future change/edit/addition/deletion must be documented in this `STATUS.md` during the same task. Always update Sections 3, 4, and 5 before handing work back.
