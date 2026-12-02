@@ -49,13 +49,13 @@ private data class QuickAction(
 )
 
 private val quickActions = listOf(
-    QuickAction("create_pdf", R.string.tool_create_pdf, Icons.Outlined.NoteAdd, Color(0xFFFF6B6B)),
-    QuickAction("scan", R.string.tool_scan, Icons.Outlined.CameraAlt, Color(0xFF4CD1A0)),
-    QuickAction("combine", R.string.tool_combine, Icons.Outlined.MergeType, Color(0xFF7D96FF)),
-    QuickAction("organize", R.string.tool_organize, Icons.Outlined.ViewModule, Color(0xFFFFA24C)),
-    QuickAction("crop", R.string.tool_crop, Icons.Outlined.Crop, Color(0xFFB388FF)),
-    QuickAction("compress", R.string.tool_compress, Icons.Outlined.Compress, Color(0xFF4DD0E1)),
-    QuickAction("password", R.string.tool_password, Icons.Outlined.Lock, Color(0xFFFFD54F))
+    QuickAction("create_pdf", R.string.tool_create_pdf, Icons.Outlined.NoteAdd, Color(0xFF0233FF)),
+    QuickAction("scan", R.string.tool_scan, Icons.Outlined.CameraAlt, Color(0xFF0233FF)),
+    QuickAction("combine", R.string.tool_combine, Icons.Outlined.MergeType, Color(0xFF0233FF)),
+    QuickAction("organize", R.string.tool_organize, Icons.Outlined.ViewModule, Color(0xFF0233FF)),
+    QuickAction("crop", R.string.tool_crop, Icons.Outlined.Crop, Color(0xFF0233FF)),
+    QuickAction("compress", R.string.tool_compress, Icons.Outlined.Compress, Color(0xFF0233FF)),
+    QuickAction("password", R.string.tool_password, Icons.Outlined.Lock, Color(0xFF0233FF))
 )
 
 @Composable
