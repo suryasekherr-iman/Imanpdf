@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <color name="iman_brand_blue">#0233FF</color>
     <!-- Matches the edge colour of res/raw/splash_video.mp4 -->
     <color name="splash_backdrop">#00090F</color>
 </resources>
