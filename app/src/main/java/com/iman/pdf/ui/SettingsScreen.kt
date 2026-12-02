@@ -32,6 +32,7 @@ import androidx.compose.material.icons.outlined.VisibilityOff
 import androidx.compose.material.icons.outlined.VolumeUp
 import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material3.Button
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -62,6 +63,14 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.PasswordVisualTransformation
+import androidx.biometric.BiometricManager
+import androidx.biometric.BiometricPrompt
+import androidx.core.content.ContextCompat
+import androidx.fragment.app.FragmentActivity
+import com.iman.pdf.data.AppLock
 import androidx.core.os.LocaleListCompat
 import com.iman.pdf.data.UserPrefs
 import kotlinx.coroutines.Dispatchers
@@ -145,6 +154,16 @@ fun SettingsScreen(onBack: () -> Unit) {
     val speedIndex by prefs.ttsSpeedIndex.collectAsState(initial = 1)
     val voiceIndex by prefs.ttsVoiceIndex.collectAsState(initial = 0)
     val hideRecent by prefs.hideRecentDocuments.collectAsState(initial = false)
+    var appLockEnabled by remember { mutableStateOf(AppLock.isEnabled(context)) }
+    var appLockMode by remember { mutableStateOf(AppLock.mode(context)) }
+    var biometricEnabled by remember { mutableStateOf(AppLock.biometricEnabled(context)) }
+    var showPinSetup by remember { mutableStateOf(false) }
+    var showPatternSetup by remember { mutableStateOf(false) }
+    var showDisableLock by remember { mutableStateOf(false) }
+    var pinEntry by remember { mutableStateOf("") }
+    var firstPin by remember { mutableStateOf<String?>(null) }
+    var pinMessage by remember { mutableStateOf("Create a 4–8 digit PIN") }
+    var disableEntry by remember { mutableStateOf("") }
 
     var nameField by remember { mutableStateOf("") }
     var cacheBytes by remember { mutableLongStateOf(0L) }
@@ -303,6 +322,84 @@ fun SettingsScreen(onBack: () -> Unit) {
                 }
             }
 
+            // App lock — PRD FR-69: PIN, pattern and device biometrics.
+            SettingCard(icon = Icons.Outlined.VisibilityOff, title = "App lock") {
+                Text(
+                    text = if (appLockEnabled) {
+                        "Enabled • ${if (appLockMode == AppLock.MODE_PATTERN) "Pattern" else "PIN"}"
+                    } else {
+                        "Protect Iman with a PIN, pattern, or device biometric."
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
+                )
+                Spacer(Modifier.height(8.dp))
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedButton(onClick = {
+                        firstPin = null
+                        pinEntry = ""
+                        pinMessage = "Create a 4–8 digit PIN"
+                        showPinSetup = true
+                    }, modifier = Modifier.weight(1f)) {
+                        Text(if (appLockEnabled && appLockMode == AppLock.MODE_PIN) "Change PIN" else "Set PIN")
+                    }
+                    OutlinedButton(onClick = { showPatternSetup = true }, modifier = Modifier.weight(1f)) {
+                        Text(if (appLockEnabled && appLockMode == AppLock.MODE_PATTERN) "Change pattern" else "Set pattern")
+                    }
+                }
+                if (appLockEnabled) {
+                    TextButton(onClick = {
+                        disableEntry = ""
+                        showDisableLock = true
+                    }) { Text("Turn off app lock") }
+                }
+                val biometricAvailable = AppLock.canUseBiometric(context)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("Fingerprint / face unlock", style = MaterialTheme.typography.bodyLarge)
+                        Text(
+                            if (biometricAvailable) "Uses biometrics enrolled on this device."
+                            else "No supported biometric is enrolled on this device.",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    }
+                    Switch(
+                        checked = biometricEnabled,
+                        enabled = appLockEnabled && biometricAvailable,
+                        onCheckedChange = { enabled ->
+                            val host = context as? FragmentActivity
+                            if (!enabled) {
+                                AppLock.setBiometric(context, false)
+                                biometricEnabled = false
+                            } else if (host != null) {
+                                val prompt = BiometricPrompt(
+                                    host,
+                                    ContextCompat.getMainExecutor(host),
+                                    object : BiometricPrompt.AuthenticationCallback() {
+                                        override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                                            AppLock.setBiometric(context, true)
+                                            biometricEnabled = true
+                                            Toast.makeText(context, "Biometric unlock enabled", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                )
+                                val info = BiometricPrompt.PromptInfo.Builder()
+                                    .setTitle("Enable biometric unlock")
+                                    .setSubtitle("Confirm with your device fingerprint or face")
+                                    .setNegativeButtonText("Cancel")
+                                    .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+                                    .build()
+                                prompt.authenticate(info)
+                            }
+                        }
+                    )
+                }
+            }
+
             // Theme
             SettingCard(icon = Icons.Outlined.Palette, title = "Theme") {
                 ChoiceRow(themeOptions, theme) { value ->
@@ -351,6 +448,114 @@ fun SettingsScreen(onBack: () -> Unit) {
                     .padding(16.dp),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant
+            )
+        }
+
+        if (showPinSetup) {
+            AlertDialog(
+                onDismissRequest = { showPinSetup = false },
+                title = { Text("Set app PIN") },
+                text = {
+                    Column {
+                        Text(pinMessage)
+                        Spacer(Modifier.height(8.dp))
+                        OutlinedTextField(
+                            value = pinEntry,
+                            onValueChange = { value ->
+                                if (value.length <= 8 && value.all(Char::isDigit)) pinEntry = value
+                            },
+                            singleLine = true,
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                            visualTransformation = PasswordVisualTransformation()
+                        )
+                    }
+                },
+                confirmButton = {
+                    TextButton(onClick = {
+                        if (pinEntry.length !in 4..8) {
+                            pinMessage = "PIN must contain 4–8 digits"
+                        } else if (firstPin == null) {
+                            firstPin = pinEntry
+                            pinEntry = ""
+                            pinMessage = "Enter the same PIN again to confirm"
+                        } else if (firstPin == pinEntry) {
+                            AppLock.setPin(context, pinEntry, AppLock.MODE_PIN)
+                            appLockEnabled = true
+                            appLockMode = AppLock.MODE_PIN
+                            biometricEnabled = AppLock.biometricEnabled(context)
+                            showPinSetup = false
+                            Toast.makeText(context, "App lock enabled", Toast.LENGTH_SHORT).show()
+                        } else {
+                            firstPin = null
+                            pinEntry = ""
+                            pinMessage = "PINs did not match. Create your PIN again"
+                        }
+                    }) { Text("Continue") }
+                },
+                dismissButton = { TextButton(onClick = { showPinSetup = false }) { Text("Cancel") } }
+            )
+        }
+
+        if (showPatternSetup) {
+            PatternSetupDialog(
+                onSave = { code ->
+                    AppLock.setPin(context, code, AppLock.MODE_PATTERN)
+                    appLockEnabled = true
+                    appLockMode = AppLock.MODE_PATTERN
+                    showPatternSetup = false
+                    Toast.makeText(context, "Pattern lock enabled", Toast.LENGTH_SHORT).show()
+                },
+                onDismiss = { showPatternSetup = false }
+            )
+        }
+
+        if (showDisableLock) {
+            AlertDialog(
+                onDismissRequest = { showDisableLock = false },
+                title = { Text("Turn off app lock?") },
+                text = {
+                    Column {
+                        Text(if (appLockMode == AppLock.MODE_PATTERN) "Draw your current pattern to confirm." else "Enter your current PIN to confirm.")
+                        if (appLockMode == AppLock.MODE_PATTERN) {
+                            PatternPad(modifier = Modifier.fillMaxWidth().height(220.dp)) { code ->
+                                if (AppLock.checkPin(context, code)) {
+                                    AppLock.disable(context)
+                                    appLockEnabled = false
+                                    biometricEnabled = false
+                                    showDisableLock = false
+                                } else {
+                                    Toast.makeText(context, "Incorrect pattern", Toast.LENGTH_SHORT).show()
+                                }
+                            }
+                        } else {
+                            OutlinedTextField(
+                                value = disableEntry,
+                                onValueChange = { value ->
+                                    if (value.length <= 8 && value.all(Char::isDigit)) disableEntry = value
+                                },
+                                singleLine = true,
+                                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                                visualTransformation = PasswordVisualTransformation()
+                            )
+                        }
+                    }
+                },
+                confirmButton = {
+                    if (appLockMode != AppLock.MODE_PATTERN) {
+                        TextButton(onClick = {
+                            if (AppLock.checkPin(context, disableEntry)) {
+                                AppLock.disable(context)
+                                appLockEnabled = false
+                                biometricEnabled = false
+                                showDisableLock = false
+                            } else {
+                                disableEntry = ""
+                                Toast.makeText(context, "Incorrect PIN", Toast.LENGTH_SHORT).show()
+                            }
+                        }) { Text("Turn off") }
+                    }
+                },
+                dismissButton = { TextButton(onClick = { showDisableLock = false }) { Text("Cancel") } }
             )
         }
     }
