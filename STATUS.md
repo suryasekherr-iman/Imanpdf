@@ -21,7 +21,7 @@
 Audit on 2026-12-02 (main = 458988d). Engine: MuPDF 1.23.4 (render/edit/forms), PdfBox-Android (text/search/organize helpers), ML Kit OCR (Latin + Devanagari). minSdk 29, no INTERNET permission, AGPL-3.0.
 - **Launch/Home:** video splash, Home (Recent/Starred/On device pager, grid/list, select mode, search + history + voice, profile photo, hide recent), Add-file sheet, Files tab, Create tab, Tools tab (filters), Student Spaces.
 - **Viewer:** continuous/page-by-page scroll, focal pinch/double-tap zoom, page pill, search with match highlight, bookmarks + TOC, comment list, last page/zoom restore, night/sepia modes, customizable bottom bar, Adobe-style menu.
-- **Annotate/Sign:** highlight, underline, strikethrough, draw, eraser, text, note, sign, tick, cross, date, undo/redo, long-press text selection, new blue annotation panel + Color Studio (dialog inset handling adjusted so actions remain within usable window), AcroForm fill, typed/imported signatures.
+- **Annotate/Sign:** highlight, underline, strikethrough, draw, eraser, text, note, sign, tick, cross, date, undo/redo, long-press text selection, new blue annotation panel + Color Studio (Cancel/Apply pinned to bottom inside safe drawing area; editor content scrolls independently), AcroForm fill, typed/imported signatures.
 - **PDF tools:** combine, split, organize (rotate/delete/reorder/duplicate/extract/insert), crop, compress, password set/remove, create PDF from images, scan, Edit PDF (text/image overlay), export (txt/JPG), print, share, save a copy.
 - **Read/Study:** Liquid mode, Read aloud (speed 0.5-3x, voices, background service), OCR, flashcard/Student Spaces.
 - **Security/Settings:** app lock (PIN/pattern/biometric), theme, language (en/hi/bn), reading mode, page transition, clear cache.
@@ -29,10 +29,10 @@ Audit on 2026-12-02 (main = 458988d). Engine: MuPDF 1.23.4 (render/edit/forms), 
 
 ## 4. Remaining / Next Tasks (To-Do)
 - [x] Task 1: Audit done (Section 3).
-- [ ] Task 2: Phone-test newest work (blue annotation panel/Color Studio, highlight, app lock, background read aloud, OCR). Color Studio bottom-action clipping fix committed; physical-device verification still pending.
+- [ ] Task 2: Phone-test newest work (blue annotation panel/Color Studio, highlight, app lock, background read aloud, OCR). Color Studio actions were moved into a bottom-aligned overlay with safe system-bar insets; editor content scrolls independently. Build/device verification pending.
 - [ ] Task 3: Known gaps: PRD items: Split/extract polish, OCR quality UX. Pick with the user.
 
 ## 5. Handoff Log (Updated Automatically by AI After Every Commit)
 - **Last AI Account Used:** ChatGPT project session
-- **Last Commit Summary:** Saved highlights/underlines/strikes now sync into Student Spaces after each save (StudentSync.kt). Not build-verified yet.
-- **Exact Next Step for Next AI:** Build and phone-test Color Studio on a short-height Android device; confirm Cancel and Apply remain visible and functional.
+- **Last Commit Summary:** Reworked Color Studio layout: actions are bottom-aligned in a Box, safe drawing insets are applied, and scroll content reserves space above the pinned actions. Build/device verification pending.
+- **Exact Next Step for Next AI:** Run Android CI/build and test Color Studio on a short-height device; confirm both actions remain visible above navigation bars and respond correctly.
