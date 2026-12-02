@@ -89,6 +89,8 @@ object PdfContentReplacement {
                 image = Image(bytes)
                 val annotation = page.createAnnotation(PDFAnnotation.TYPE_STAMP)
                 try {
+                    // A custom name stops MuPDF from redrawing this as its default "Draft" stamp.
+                    annotation.setIcon("ImanImage")
                     annotation.setRect(rect)
                     annotation.setAppearance(checkNotNull(image))
                     check(annotation.update()) { "Could not add replacement image." }

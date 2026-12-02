@@ -30,7 +30,7 @@ Audit on 2026-12-02 (main = 458988d). Engine: MuPDF 1.23.4 (render/edit/forms), 
 ## 4. Remaining / Next Tasks (To-Do)
 - [x] Task 1: Audit done (Section 3).
 - [ ] Task 2: Phone-test newest work (blue annotation panel/Color Studio, highlight, app lock, background read aloud, OCR). Color Studio bottom-action clipping fix committed; physical-device verification still pending.
-- [ ] Task 3: Known gaps: highlights not synced to Student Spaces; Edit PDF image stamp may show "Draft"; PRD items: Split/extract polish, OCR quality UX. Pick with the user.
+- [ ] Task 3: Known gaps: highlights not synced to Student Spaces; PRD items: Split/extract polish, OCR quality UX. Pick with the user.
 
 ## 5. Handoff Log (Updated Automatically by AI After Every Commit)
 - **Last AI Account Used:** ChatGPT project session
