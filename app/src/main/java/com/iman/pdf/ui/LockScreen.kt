@@ -68,7 +68,7 @@ fun LockScreen(onUnlocked: () -> Unit) {
         val info = BiometricPrompt.PromptInfo.Builder()
             .setTitle("Unlock Iman")
             .setNegativeButtonText(if (patternMode) "Use pattern" else "Use PIN")
-            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK)
             .build()
         prompt.authenticate(info)
     }
@@ -166,7 +166,7 @@ fun LockScreen(onUnlocked: () -> Unit) {
                 if (useBio) {
                     Spacer(modifier = Modifier.height(16.dp))
                     TextButton(onClick = { showBiometric() }) {
-                        Text("Use fingerprint")
+                        Text("Use biometric")
                     }
                 }
                 return@Column
@@ -209,7 +209,7 @@ fun LockScreen(onUnlocked: () -> Unit) {
                     KeyButton(onClick = { showBiometric() }) {
                         Icon(
                             Icons.Filled.Fingerprint,
-                            contentDescription = "Use fingerprint",
+                            contentDescription = "Use biometric",
                             tint = MaterialTheme.colorScheme.primary
                         )
                     }
