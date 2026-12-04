@@ -75,7 +75,7 @@ object AppLock {
 
     fun canUseBiometric(context: Context): Boolean =
         BiometricManager.from(context)
-            .canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_STRONG) ==
+            .canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) ==
             BiometricManager.BIOMETRIC_SUCCESS
 
     /** Milliseconds left before another PIN try is allowed (0 = allowed now). Survives app restarts. */
