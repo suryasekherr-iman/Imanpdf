@@ -1,7 +1,10 @@
 package com.iman.pdf.ui
 
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerDefaults
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -123,6 +126,12 @@ fun ToolsScreen(onToolClick: (ToolItem) -> Unit) {
 
         HorizontalPager(
             state = pagerState,
+            flingBehavior = PagerDefaults.flingBehavior(
+                state = pagerState,
+                snapAnimationSpec = spring(stiffness = Spring.StiffnessMediumLow)
+            ),
+            beyondBoundsPageCount = 1,
+            pageSpacing = 8.dp,
             modifier = Modifier
                 .fillMaxSize()
                 .weight(1f),
