@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -154,6 +155,7 @@ internal fun PremiumColorPickerDialog(
                 modifier = Modifier
                     .fillMaxSize()
                     .safeDrawingPadding()
+                    .imePadding()
             ) {
                 Column(modifier = Modifier.fillMaxSize()) {
                     StudioHeader(
