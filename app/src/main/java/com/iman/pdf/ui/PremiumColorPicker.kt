@@ -45,8 +45,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.Stable
-import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
@@ -154,16 +154,17 @@ internal fun PremiumColorPickerDialog(
         )
     ) {
         val dialogView = LocalView.current
-        SideEffect {
-            // Force the Dialog window itself to occupy the screen and resize for the keyboard.
-            // A full-size Compose child cannot prevent clipping if the platform window remains
-            // shorter than the display.
+        DisposableEffect(dialogView) {
+            // Configure the platform Dialog window once. Re-applying setLayout from SideEffect
+            // on every color/slider recomposition repeatedly forces a window relayout and can
+            // make the pinned footer jump or become clipped during editing.
             val window = (dialogView.parent as? DialogWindowProvider)?.window
             window?.setLayout(
                 WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.MATCH_PARENT
             )
             window?.setSoftInputMode(WindowManager.LayoutParams.SOFT_INPUT_ADJUST_RESIZE)
+            onDispose { }
         }
         Surface(
             modifier = Modifier.fillMaxSize(),
