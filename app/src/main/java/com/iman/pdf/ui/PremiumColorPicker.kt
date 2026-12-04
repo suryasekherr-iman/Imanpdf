@@ -142,7 +142,11 @@ internal fun PremiumColorPickerDialog(
     Dialog(
         onDismissRequest = onDismiss,
         properties = DialogProperties(
-            usePlatformDefaultWidth = false
+            usePlatformDefaultWidth = false,
+            // Let the full-screen editor own system-bar and IME insets explicitly.
+            // Without this, some Android versions constrain the dialog window before
+            // the safe-drawing footer is measured, clipping the action row.
+            decorFitsSystemWindows = false
         )
     ) {
         Surface(
