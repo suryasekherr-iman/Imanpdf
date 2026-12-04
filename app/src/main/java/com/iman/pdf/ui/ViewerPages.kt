@@ -59,7 +59,7 @@ internal fun ViewerPages(
             else -> 1f
         }
     }
-    val renderWidth = minOf((screenWidthPx * 1.2f * renderScale).toInt(), MAX_RENDER_WIDTH)
+    val renderWidth = minOf((screenWidthPx * renderScale).toInt(), MAX_RENDER_WIDTH)
     val drawing = annot.tool != com.iman.pdf.annot.AnnotTool.NONE
     androidx.compose.runtime.SideEffect { annot.viewScale = scale }
 
