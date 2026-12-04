@@ -151,51 +151,49 @@ internal fun PremiumColorPickerDialog(
             color = MaterialTheme.colorScheme.background,
             contentColor = MaterialTheme.colorScheme.onBackground
         ) {
-            Box(
+            Column(
                 modifier = Modifier
                     .fillMaxSize()
                     .safeDrawingPadding()
                     .imePadding()
             ) {
-                Column(modifier = Modifier.fillMaxSize()) {
-                    StudioHeader(
-                        favorite = color.argb in favorites,
-                        onClose = onDismiss,
-                        onFavorite = {
-                            favorites = if (color.argb in favorites) {
-                                favorites - color.argb
-                            } else {
-                                (favorites + color.argb).takeLast(24)
-                            }
-                            prefs.edit().putString("favorites", favorites.joinToString(",")).apply()
+                StudioHeader(
+                    favorite = color.argb in favorites,
+                    onClose = onDismiss,
+                    onFavorite = {
+                        favorites = if (color.argb in favorites) {
+                            favorites - color.argb
+                        } else {
+                            (favorites + color.argb).takeLast(24)
                         }
-                    )
-                    Column(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .verticalScroll(rememberScrollState())
-                            // Keep the final scrollable content clear of the pinned action bar.
-                            .padding(horizontal = 22.dp, vertical = 8.dp)
-                            .padding(bottom = 76.dp),
-                        verticalArrangement = Arrangement.spacedBy(18.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        HexRow(color, initialColor)
-                        ColorWheel(color)
-                        BrightnessRow(color)
-                        OpacityRow(color.argb, opacity) { opacity = it }
-                        ValueBoxes(color, opacity) { opacity = it }
-                        SwatchGrid("Recent Colors", "Applied colors appear here", recent, color.argb) {
-                            color.setRgb(it)
-                        }
-                        SwatchGrid("Favorites", "Tap the star to save a color", favorites, color.argb) {
-                            color.setRgb(it)
-                        }
+                        prefs.edit().putString("favorites", favorites.joinToString(",")).apply()
+                    }
+                )
+                // Only the editor body scrolls. Actions are a separate, measured footer,
+                // so they cannot be clipped by the scroll container or covered by content.
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState())
+                        .padding(horizontal = 22.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(18.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    HexRow(color, initialColor)
+                    ColorWheel(color)
+                    BrightnessRow(color)
+                    OpacityRow(color.argb, opacity) { opacity = it }
+                    ValueBoxes(color, opacity) { opacity = it }
+                    SwatchGrid("Recent Colors", "Applied colors appear here", recent, color.argb) {
+                        color.setRgb(it)
+                    }
+                    SwatchGrid("Favorites", "Tap the star to save a color", favorites, color.argb) {
+                        color.setRgb(it)
                     }
                 }
                 StudioActions(
-                    modifier = Modifier.align(Alignment.BottomCenter),
+                    modifier = Modifier.fillMaxWidth(),
                     onCancel = onDismiss,
                     onApply = {
                         recent = (listOf(color.argb) + recent.filter { it != color.argb }).take(12)
