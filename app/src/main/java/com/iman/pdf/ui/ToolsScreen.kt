@@ -1,7 +1,5 @@
 package com.iman.pdf.ui
 
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.PagerDefaults
@@ -107,13 +105,13 @@ fun ToolsScreen(onToolClick: (ToolItem) -> Unit) {
         )
 
         ScrollableTabRow(
-            selectedTabIndex = pagerState.currentPage,
+            selectedTabIndex = pagerState.settledPage,
             edgePadding = 0.dp,
             containerColor = Color.Transparent
         ) {
             filters.forEachIndexed { index, labelRes ->
                 TabItem(
-                    selected = pagerState.currentPage == index,
+                    selected = pagerState.settledPage == index,
                     onClick = {
                         scope.launch { pagerState.animateScrollToPage(index) }
                     },
@@ -126,12 +124,10 @@ fun ToolsScreen(onToolClick: (ToolItem) -> Unit) {
 
         HorizontalPager(
             state = pagerState,
-            flingBehavior = PagerDefaults.flingBehavior(
-                state = pagerState,
-                snapAnimationSpec = spring(stiffness = Spring.StiffnessMediumLow)
-            ),
-            beyondBoundsPageCount = 1,
-            pageSpacing = 8.dp,
+            // Keep Compose's tuned pager fling/snap physics and compose only the visible page.
+            // Pre-composing adjacent grids made horizontal drags heavier on mid-range phones.
+            flingBehavior = PagerDefaults.flingBehavior(state = pagerState),
+            pageSpacing = 0.dp,
             modifier = Modifier
                 .fillMaxSize()
                 .weight(1f),
