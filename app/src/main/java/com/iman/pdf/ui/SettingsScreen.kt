@@ -66,7 +66,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.core.content.ContextCompat
 import androidx.fragment.app.FragmentActivity
@@ -391,7 +390,7 @@ fun SettingsScreen(onBack: () -> Unit) {
                                     .setTitle("Enable biometric unlock")
                                     .setSubtitle("Confirm with your device fingerprint or face")
                                     .setNegativeButtonText("Cancel")
-                                    .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_STRONG)
+                                    .setAllowedAuthenticators(AppLock.AUTHENTICATORS)
                                     .build()
                                 prompt.authenticate(info)
                             }

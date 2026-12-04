@@ -1,7 +1,6 @@
 package com.iman.pdf.ui
 
 import androidx.activity.compose.BackHandler
-import androidx.biometric.BiometricManager
 import androidx.biometric.BiometricPrompt
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -68,7 +67,7 @@ fun LockScreen(onUnlocked: () -> Unit) {
         val info = BiometricPrompt.PromptInfo.Builder()
             .setTitle("Unlock Iman")
             .setNegativeButtonText(if (patternMode) "Use pattern" else "Use PIN")
-            .setAllowedAuthenticators(BiometricManager.Authenticators.BIOMETRIC_WEAK)
+            .setAllowedAuthenticators(AppLock.AUTHENTICATORS)
             .build()
         prompt.authenticate(info)
     }

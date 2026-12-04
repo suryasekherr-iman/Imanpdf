@@ -73,9 +73,12 @@ object AppLock {
         prefs(context).edit().putBoolean(KEY_BIO, on).apply()
     }
 
+    /** WEAK also covers STRONG; most phones class face unlock as weak. */
+    const val AUTHENTICATORS = BiometricManager.Authenticators.BIOMETRIC_WEAK
+
     fun canUseBiometric(context: Context): Boolean =
         BiometricManager.from(context)
-            .canAuthenticate(BiometricManager.Authenticators.BIOMETRIC_WEAK) ==
+            .canAuthenticate(AUTHENTICATORS) ==
             BiometricManager.BIOMETRIC_SUCCESS
 
     /** Milliseconds left before another PIN try is allowed (0 = allowed now). Survives app restarts. */

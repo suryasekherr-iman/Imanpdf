@@ -37,7 +37,8 @@ Audit on 2026-12-02 (main; latest verified source commit before this status upda
 - [ ] Task 3: Known gaps from PRD: Split/extract polish and OCR quality UX. Pick the next feature with the user after device testing.
 
 ## 5. Handoff Log
-- **Last AI Account Used:** ChatGPT project session
+- **Face unlock fix (Claude, 2026-12-04):** App lock now allows `BIOMETRIC_WEAK` (covers strong) via `AppLock.AUTHENTICATORS`, used by LockScreen and Settings, so face unlock can work where the phone exposes it to apps. Build and phone test pending.
+- **Last AI Account Used:** Claude project session
 - **Last Verified Build:** GitHub Actions run #715, commit `31622b3b6ad1c0033e5c1a31cd7821abd32e1bce`, completed 2026-12-02 with conclusion `success`. All build/test/lint and APK publishing steps passed.
 - **Last APK:** Nightly release asset `app-debug.apk` (uploaded 2026-12-02); URL above.
 - **This Session:** Updated Tools screen with a swipeable HorizontalPager; swipe left/right moves between All, Read, Edit, and Create, and tapping category tabs animates to the matching page. The tab selection follows the active swipe page. Existing tool cards and click actions are preserved. Updated project status and phone-test checklist; Android build/device gesture verification is pending.
