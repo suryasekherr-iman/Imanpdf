@@ -196,7 +196,11 @@ fun StudentSpacesScreen(onOpenPage: (documentId: String, page: Int) -> Unit = { 
                 } else if (notes.isEmpty() && highlights.isEmpty()) EmptyStudyState("No study notes or highlights yet", "Add notes from a PDF page and save PDFs after highlighting text.")
                 else LazyColumn(Modifier.weight(1f), contentPadding = androidx.compose.foundation.layout.PaddingValues(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     items(highlights, key = { it.id }) { highlight ->
-                        Surface(shape = MaterialTheme.shapes.large, tonalElevation = 1.dp, modifier = Modifier.fillMaxWidth()) {
+                        Surface(shape = MaterialTheme.shapes.large, tonalElevation = 1.dp, modifier = Modifier.fillMaxWidth().clickable {
+                            // id is "documentId|page|type|index"
+                            val documentId = highlight.id.split("|").dropLast(3).joinToString("|")
+                            if (documentId.isNotBlank()) onOpenPage(documentId, highlight.page)
+                        }) {
                             Column(Modifier.padding(16.dp)) {
                                 Text(highlight.type, style = MaterialTheme.typography.labelSmall, color = MaterialTheme.colorScheme.primary)
                                 Text(highlight.text.ifBlank { "Highlighted area saved in PDF" }, style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 6.dp))

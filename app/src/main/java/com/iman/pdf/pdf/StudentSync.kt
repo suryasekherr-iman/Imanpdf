@@ -21,7 +21,8 @@ object StudentSync {
                     for (mark in marks) {
                         val text = mark.note.trim().ifEmpty { textUnder(mark, lines) }
                         if (text.isBlank()) continue
-                        items += StudyHighlight("", title, page, types[mark.kind.coerceIn(0, 2)], text)
+                        // Student Spaces counts pages from 1.
+                        items += StudyHighlight("", title, page + 1, types[mark.kind.coerceIn(0, 2)], text)
                     }
                 }
                 StudentStore(context).replaceHighlights(documentId, title, items)

@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import com.iman.pdf.annot.AnnotController
+import com.iman.pdf.data.StudentStore
 import com.iman.pdf.pdf.Bookmarks
 import com.iman.pdf.pdf.CommentItem
 import com.iman.pdf.pdf.Comments
@@ -34,6 +35,7 @@ internal class ViewerPanels(
     private val scope: CoroutineScope,
     private val engine: PdfEngine,
     private val documentId: String,
+    private val documentTitle: String,
     private val annot: AnnotController
 ) {
     var exportOpen by mutableStateOf(false)
@@ -75,6 +77,8 @@ internal class ViewerPanels(
 
     fun addBookmark(page: Int) {
         val added = Bookmarks.add(context, documentId, engine.pageCount, page)
+        // Student Spaces counts pages from 1. Re-adding also copies older viewer bookmarks across.
+        StudentStore(context).addBookmark(documentId, documentTitle, page + 1)
         bookmarkList = Bookmarks.load(context, documentId, engine.pageCount)
         Toast.makeText(
             context,
@@ -146,6 +150,7 @@ internal class ViewerPanels(
                 },
                 onRemove = { page ->
                     Bookmarks.remove(context, documentId, engine.pageCount, page)
+                    StudentStore(context).removeBookmark("$documentId|${page + 1}")
                     bookmarkList = Bookmarks.load(context, documentId, engine.pageCount)
                 },
                 onDismiss = { bookmarksOpen = false }

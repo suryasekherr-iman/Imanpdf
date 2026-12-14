@@ -71,7 +71,7 @@ fun ViewerScreen(
     val display = remember { ViewerDisplay() }
     val search = remember { ViewerSearch(context, scope, engine, documentId, listState) }
     val ocr = remember { ViewerOcr(context, scope, engine, documentId, listState) }
-    val panels = remember { ViewerPanels(context, scope, engine, documentId, annot) }
+    val panels = remember { ViewerPanels(context, scope, engine, documentId, fileName, annot) }
     val reading = rememberViewerReading(engine, documentId, listState, ocr)
     val saving = rememberViewerSaving(engine, annot, originalUri, fileName, documentId)
 
