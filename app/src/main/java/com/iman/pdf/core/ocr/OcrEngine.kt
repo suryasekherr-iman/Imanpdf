@@ -139,13 +139,24 @@ object OcrEngine {
                 merged.add(candidate)
             } else {
                 val existing = merged[duplicate]
-                val combined = listOf(existing.text, candidate.text)
-                    .distinctBy { it.lowercase() }
-                    .joinToString(" ")
-                merged[duplicate] = existing.copy(text = combined)
+                // Both recognizers saw the same line: keep the cleaner reading instead of
+                // joining two (often garbled) versions together.
+                val best = if (quality(candidate.text) > quality(existing.text)) candidate else existing
+                merged[duplicate] = best.copy(
+                    left = minOf(existing.left, candidate.left),
+                    top = minOf(existing.top, candidate.top),
+                    right = maxOf(existing.right, candidate.right),
+                    bottom = maxOf(existing.bottom, candidate.bottom)
+                )
             }
         }
         return merged.sortedWith(compareBy<OcrTextLine> { it.top }.thenBy { it.left })
+    }
+
+    private fun quality(text: String): Float {
+        val visible = text.count { !it.isWhitespace() }
+        if (visible == 0) return 0f
+        return text.count { it.isLetterOrDigit() }.toFloat() * (text.count { it.isLetterOrDigit() }.toFloat() / visible)
     }
 
     private fun overlap(first: OcrTextLine, second: OcrTextLine): Float {
