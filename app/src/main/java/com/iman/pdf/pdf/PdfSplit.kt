@@ -40,7 +40,11 @@ object PdfSplit {
         val out = ArrayList<File>()
         for (range in ranges) {
             val order = range.toList()
-            val file = PdfOrganize.apply(context, source, order, order.map { 0 }) ?: return emptyList()
+            val file = PdfOrganize.apply(context, source, order, order.map { 0 })
+            if (file == null) {
+                out.forEach { it.delete() } // do not leave half-built parts in the cache
+                return emptyList()
+            }
             out.add(file)
         }
         return out

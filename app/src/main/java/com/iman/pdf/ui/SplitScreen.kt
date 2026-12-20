@@ -119,6 +119,11 @@ fun SplitScreen(
     ) { tree ->
         val files = pendingFiles
         val ranges = pendingRanges
+        if (tree == null) {
+            // Folder picker cancelled: drop the built parts instead of keeping them in the cache.
+            files.forEach { it.delete() }
+            pendingFiles = emptyList()
+        }
         if (tree != null && files.isNotEmpty()) {
             scope.launch {
                 busy = true
@@ -235,6 +240,21 @@ fun SplitScreen(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 8.dp)
+                        )
+                    }
+
+                    val preview = if (mode == 0) {
+                        val n = everyText.toIntOrNull() ?: 0
+                        if (n < 1) null else PdfSplit.everyN(n, current.pageCount)
+                    } else {
+                        PdfSplit.parseRanges(rangeText, current.pageCount)
+                    }
+                    if (preview != null) {
+                        Text(
+                            text = preview.size.toString() + " PDF file(s) will be created",
+                            modifier = Modifier.padding(top = 12.dp),
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = MaterialTheme.colorScheme.primary
                         )
                     }
 
