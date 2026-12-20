@@ -59,6 +59,8 @@ internal class ViewerOcr(
         try {
             val recognizedLines = OcrEngine.extractLinesFromBitmap(bitmap)
             if (recognizedLines.isEmpty()) return null
+            // FR-61: treat mostly-symbol output (noise from blurry scans) as low quality.
+            if (!looksReadable(recognizedLines.joinToString(" ") { it.text })) return null
 
             val ocrPage = OcrPage(
                 page = page,
@@ -83,6 +85,13 @@ internal class ViewerOcr(
         } finally {
             if (!bitmap.isRecycled) bitmap.recycle()
         }
+    }
+
+    private fun looksReadable(text: String): Boolean {
+        val visible = text.count { !it.isWhitespace() }
+        if (visible < 8) return false
+        val letters = text.count { it.isLetterOrDigit() }
+        return letters.toFloat() / visible >= 0.5f
     }
 
     fun run(pages: IntRange) {
