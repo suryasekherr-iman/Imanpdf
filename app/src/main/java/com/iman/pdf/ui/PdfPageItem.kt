@@ -39,6 +39,7 @@ import com.iman.pdf.pdf.PdfEngine
 import com.iman.pdf.pdf.SearchHit
 import com.iman.pdf.pdf.OcrStore
 import com.iman.pdf.pdf.OcrLine
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
@@ -83,15 +84,26 @@ fun PdfPageItem(
             OcrStore.loadPage(context, documentId, index)?.lines.orEmpty()
         }
     }
-    var ratio by remember(index) { mutableStateOf(PAGE_DISPLAY_ASPECT_RATIO) }
-    LaunchedEffect(index) {
-        ratio = withContext(Dispatchers.IO) { engine.pageAspectRatio(index) }.coerceAtLeast(0.1f)
+    var ratio by remember(engine, index, documentId) {
+        mutableStateOf(PAGE_DISPLAY_ASPECT_RATIO)
+    }
+    LaunchedEffect(engine, index, documentId) {
+        ratio = withContext(Dispatchers.IO) {
+            engine.pageAspectRatio(index)
+        }.coerceAtLeast(0.1f)
     }
 
-    var bitmap by remember(index, annotationRevision) { mutableStateOf<Bitmap?>(null) }
-    LaunchedEffect(index, renderWidth, annotationRevision) {
-        bitmap = withContext(Dispatchers.IO) {
-            engine.renderPage(index, renderWidth)
+    var bitmap by remember(engine, index, documentId, annotationRevision) {
+        mutableStateOf<Bitmap?>(null)
+    }
+    LaunchedEffect(engine, index, documentId, renderWidth, annotationRevision) {
+        bitmap = try {
+            engine.renderPageCached(index, renderWidth, annotationRevision)
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (e: Exception) {
+            com.iman.pdf.logSwallowed("PdfPageItem:render", e)
+            null
         }
     }
 
