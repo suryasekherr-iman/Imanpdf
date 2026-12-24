@@ -32,6 +32,7 @@ import com.iman.pdf.pdf.LastPage
 import com.iman.pdf.pdf.PdfEngine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.collect
 import kotlin.math.roundToInt
 
 /** The zoomable list of pages. */
@@ -95,23 +96,24 @@ internal fun ViewerPages(
 
         var visiblePages = listState.layoutInfo.visibleItemsInfo.map { it.index }
             .filter { it in 0 until engine.pageCount }
-        var visiblePagesReady = false
+        if (visiblePages.isEmpty()) return@LaunchedEffect
+
+        var edgePage = if (scrollDirection > 0) visiblePages.maxOrNull()!! else visiblePages.minOrNull()!!
+        var edgePageReady = false
         var attempts = 0
-        while (!visiblePagesReady && attempts < 6) {
-            if (visiblePages.isEmpty()) return@LaunchedEffect
-            visiblePagesReady = visiblePages.all {
-                engine.isPageRendered(it, renderWidth, annotationRevision)
-            }
-            if (!visiblePagesReady) {
+        while (!edgePageReady && attempts < 6) {
+            edgePageReady = engine.isPageRendered(edgePage, renderWidth, annotationRevision)
+            if (!edgePageReady) {
                 delay(80)
                 visiblePages = listState.layoutInfo.visibleItemsInfo.map { it.index }
                     .filter { it in 0 until engine.pageCount }
+                if (visiblePages.isEmpty()) return@LaunchedEffect
+                edgePage = if (scrollDirection > 0) visiblePages.maxOrNull()!! else visiblePages.minOrNull()!!
                 attempts += 1
             }
         }
-        if (!visiblePagesReady) return@LaunchedEffect
+        if (!edgePageReady) return@LaunchedEffect
 
-        val edgePage = if (scrollDirection > 0) visiblePages.maxOrNull()!! else visiblePages.minOrNull()!!
         val nextPage = edgePage + scrollDirection
         if (nextPage in 0 until engine.pageCount) {
             try {
