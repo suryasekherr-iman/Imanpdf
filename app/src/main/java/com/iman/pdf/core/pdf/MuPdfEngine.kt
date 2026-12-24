@@ -69,52 +69,94 @@ class MuPdfEngine {
     @Synchronized
     fun renderPageToBitmap(index: Int, scale: Float = 1f): Bitmap? {
         val doc = document ?: return null
-        if (index !in 0 until doc.countPages()) return null
-        var pixmap: Pixmap? = null
+        if (index !in 0 until cachedPageCount) return null
         var page: com.artifex.mupdf.fitz.Page? = null
         return try {
             page = doc.loadPage(index)
-            pixmap = page.toPixmap(Matrix(scale.coerceIn(0.25f, 6f)), ColorSpace.DeviceRGB, false, true)
-            val w = pixmap.width
-            val h = pixmap.height
-            val stride = pixmap.stride
-            val components = pixmap.numberOfComponents
-            val samples = pixmap.samples
-            require(w > 0 && h > 0 && components >= 3)
-            val pixels = IntArray(w * h)
-            for (y in 0 until h) {
-                var p = y * stride
-                val row = y * w
-                for (x in 0 until w) {
-                    val r = samples[p].toInt() and 255
-                    val g = samples[p + 1].toInt() and 255
-                    val b = samples[p + 2].toInt() and 255
-                    pixels[row + x] = (0xff shl 24) or (r shl 16) or (g shl 8) or b
-                    p += components
-                }
-            }
-            Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888).also {
-                it.setPixels(pixels, 0, w, 0, 0, w, h)
-            }
+            rasterizePage(page, scale)
         } catch (e: Exception) {
-            com.iman.pdf.logSwallowed("MuPdfEngine:98", e)
+            com.iman.pdf.logSwallowed("MuPdfEngine:render", e)
             null
         } finally {
-            pixmap?.destroy()
             page?.destroy()
         }
     }
 
+    /**
+     * Renders a page that has already been loaded. Keeping page lookup and rasterization in one
+     * critical section avoids loading the same page twice for every viewer render.
+     */
     @Synchronized
     fun renderPageToWidth(index: Int, targetWidth: Int): Bitmap? {
         val doc = document ?: return null
-        if (index !in 0 until doc.countPages()) return null
+        if (index !in 0 until cachedPageCount) return null
+        var page: com.artifex.mupdf.fitz.Page? = null
         return try {
-            val page = doc.loadPage(index)
-            val width = try { (page.bounds.x1 - page.bounds.x0).coerceAtLeast(1f) }
-                finally { page.destroy() }
-            renderPageToBitmap(index, targetWidth.coerceAtLeast(1) / width)
-        } catch (e: Exception) { com.iman.pdf.logSwallowed("MuPdfEngine:116", e); null }
+            page = doc.loadPage(index)
+            val pageWidth = (page.bounds.x1 - page.bounds.x0).coerceAtLeast(1f)
+            rasterizePage(page, targetWidth.coerceAtLeast(1) / pageWidth)
+        } catch (e: Exception) {
+            com.iman.pdf.logSwallowed("MuPdfEngine:renderWidth", e)
+            null
+        } finally {
+            page?.destroy()
+        }
+    }
+
+    /**
+     * Converts MuPDF's RGB pixmap in small row batches. A full-page IntArray used to sit in
+     * memory alongside the pixmap samples and final Bitmap, creating large transient allocations
+     * and GC pauses on low-memory devices.
+     */
+    private fun rasterizePage(
+        page: com.artifex.mupdf.fitz.Page,
+        scale: Float
+    ): Bitmap? {
+        var pixmap: Pixmap? = null
+        var bitmap: Bitmap? = null
+        return try {
+            pixmap = page.toPixmap(
+                Matrix(scale.coerceIn(0.25f, 6f)),
+                ColorSpace.DeviceRGB,
+                false,
+                true
+            )
+            val width = pixmap.width
+            val height = pixmap.height
+            val stride = pixmap.stride
+            val components = pixmap.numberOfComponents
+            val samples = pixmap.samples
+            require(width > 0 && height > 0 && components >= 3)
+
+            bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            val rowsPerBatch = minOf(height, 64)
+            val pixels = IntArray(width * rowsPerBatch)
+            var top = 0
+            while (top < height) {
+                val rows = minOf(rowsPerBatch, height - top)
+                for (row in 0 until rows) {
+                    var sourceOffset = (top + row) * stride
+                    val destinationOffset = row * width
+                    for (x in 0 until width) {
+                        val red = samples[sourceOffset].toInt() and 255
+                        val green = samples[sourceOffset + 1].toInt() and 255
+                        val blue = samples[sourceOffset + 2].toInt() and 255
+                        pixels[destinationOffset + x] =
+                            (0xff shl 24) or (red shl 16) or (green shl 8) or blue
+                        sourceOffset += components
+                    }
+                }
+                bitmap.setPixels(pixels, 0, width, 0, top, width, rows)
+                top += rows
+            }
+            bitmap
+        } catch (e: Exception) {
+            bitmap?.recycle()
+            com.iman.pdf.logSwallowed("MuPdfEngine:rasterize", e)
+            null
+        } finally {
+            pixmap?.destroy()
+        }
     }
 
     @Synchronized
