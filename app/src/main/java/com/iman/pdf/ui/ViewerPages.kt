@@ -13,9 +13,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.graphicsLayer
@@ -28,10 +30,9 @@ import androidx.compose.ui.unit.dp
 import com.iman.pdf.annot.AnnotController
 import com.iman.pdf.pdf.LastPage
 import com.iman.pdf.pdf.PdfEngine
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlin.math.roundToInt
-
-private const val MAX_RENDER_WIDTH = 2400
 
 /** The zoomable list of pages. */
 @Composable
@@ -59,9 +60,69 @@ internal fun ViewerPages(
             else -> 1f
         }
     }
-    val renderWidth = minOf((screenWidthPx * renderScale).toInt(), MAX_RENDER_WIDTH)
+    // The PDF engine applies memory-class-aware limits for low-RAM and standard devices.
+    val renderWidth = minOf((screenWidthPx * renderScale).toInt(), engine.maxRenderWidth)
+        .coerceAtLeast(1)
     val drawing = annot.tool != com.iman.pdf.annot.AnnotTool.NONE
+    val hitsByPage by remember(search) {
+        derivedStateOf { search.hits.groupBy { it.page } }
+    }
+    val activeSearchHit = search.hits.getOrNull(search.activeHit)
+    var scrollDirection by remember(engine, documentId) { mutableIntStateOf(1) }
+
+    LaunchedEffect(engine, documentId, listState) {
+        var previousPage = listState.firstVisibleItemIndex
+        snapshotFlow { listState.firstVisibleItemIndex }.collect { page ->
+            if (page != previousPage) {
+                scrollDirection = if (page > previousPage) 1 else -1
+                previousPage = page
+            }
+        }
+    }
+
     androidx.compose.runtime.SideEffect { annot.viewScale = scale }
+
+    // Warm just one page in the current travel direction, and only after visible pages are ready.
+    // Any new scroll cancels a prefetch that is still waiting for the renderer mutex.
+    val currentPage = listState.firstVisibleItemIndex
+    val scrolling = listState.isScrollInProgress
+    LaunchedEffect(
+        engine, documentId, currentPage, scrolling, renderWidth,
+        annotationRevision, scrollDirection, drawing
+    ) {
+        if (scrolling || drawing) return@LaunchedEffect
+        delay(140)
+
+        var visiblePages = listState.layoutInfo.visibleItemsInfo.map { it.index }
+            .filter { it in 0 until engine.pageCount }
+        var visiblePagesReady = false
+        var attempts = 0
+        while (!visiblePagesReady && attempts < 6) {
+            if (visiblePages.isEmpty()) return@LaunchedEffect
+            visiblePagesReady = visiblePages.all {
+                engine.isPageRendered(it, renderWidth, annotationRevision)
+            }
+            if (!visiblePagesReady) {
+                delay(80)
+                visiblePages = listState.layoutInfo.visibleItemsInfo.map { it.index }
+                    .filter { it in 0 until engine.pageCount }
+                attempts += 1
+            }
+        }
+        if (!visiblePagesReady) return@LaunchedEffect
+
+        val edgePage = if (scrollDirection > 0) visiblePages.maxOrNull()!! else visiblePages.minOrNull()!!
+        val nextPage = edgePage + scrollDirection
+        if (nextPage in 0 until engine.pageCount) {
+            try {
+                engine.renderPageCached(nextPage, renderWidth, annotationRevision)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (e: Exception) {
+                com.iman.pdf.logSwallowed("ViewerPages:prefetch", e)
+            }
+        }
+    }
 
     val snapFling = androidx.compose.foundation.gestures.snapping
         .rememberSnapFlingBehavior(listState)
@@ -85,7 +146,11 @@ internal fun ViewerPages(
             .background(MaterialTheme.colorScheme.surfaceVariant),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        items(count = engine.pageCount, key = { it }) { index ->
+        items(
+            count = engine.pageCount,
+            key = { index -> "$documentId:$index" },
+            contentType = { "pdf-page" }
+        ) { index ->
             PdfPageItem(
                 engine = engine,
                 index = index,
@@ -93,8 +158,8 @@ internal fun ViewerPages(
                 annot = annot,
                 nightMode = display.nightMode,
                 sepiaMode = display.sepiaMode,
-                searchHits = search.hits.filter { it.page == index },
-                activeSearchHit = search.hits.getOrNull(search.activeHit)?.takeIf { it.page == index },
+                searchHits = hitsByPage[index].orEmpty(),
+                activeSearchHit = activeSearchHit?.takeIf { it.page == index },
                 documentId = documentId,
                 ocrRevision = ocrRevision,
                 annotationRevision = annotationRevision
