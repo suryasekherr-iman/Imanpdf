@@ -179,8 +179,10 @@ class PdfEngine private constructor(
     }
 
     fun close() {
-        invalidateRenderCache()
+        // Close waits for any native render already in progress; invalidating afterwards also
+        // clears a page bitmap that completed just before MuPDF released the document.
         mupdf.closeDocument()
+        invalidateRenderCache()
         if (deleteFileOnClose) file.delete()
     }
 
