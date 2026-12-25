@@ -85,7 +85,9 @@ fun PdfPageItem(
         }
     }
     var ratio by remember(engine, index, documentId) {
-        mutableStateOf(PAGE_DISPLAY_ASPECT_RATIO)
+        mutableStateOf(
+            engine.cachedPageAspectRatio(index)?.coerceAtLeast(0.1f) ?: PAGE_DISPLAY_ASPECT_RATIO
+        )
     }
     LaunchedEffect(engine, index, documentId) {
         ratio = withContext(Dispatchers.IO) {
@@ -94,11 +96,12 @@ fun PdfPageItem(
     }
 
     var bitmap by remember(engine, index, documentId, annotationRevision) {
-        mutableStateOf<Bitmap?>(null)
+        mutableStateOf(engine.cachedPage(index, renderWidth, annotationRevision))
     }
     LaunchedEffect(engine, index, documentId, renderWidth, annotationRevision) {
         bitmap = try {
             engine.renderPageCached(index, renderWidth, annotationRevision)
+                .also { it.prepareToDraw() }
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (e: Exception) {

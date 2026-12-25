@@ -13,7 +13,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -32,7 +31,8 @@ import com.iman.pdf.pdf.LastPage
 import com.iman.pdf.pdf.PdfEngine
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlin.math.roundToInt
 
 /** The zoomable list of pages. */
@@ -69,59 +69,35 @@ internal fun ViewerPages(
         derivedStateOf { search.hits.groupBy { it.page } }
     }
     val activeSearchHit = search.hits.getOrNull(search.activeHit)
-    var scrollDirection by remember(engine, documentId) { mutableIntStateOf(1) }
-
-    LaunchedEffect(engine, documentId, listState) {
-        var previousPage = listState.firstVisibleItemIndex
-        snapshotFlow { listState.firstVisibleItemIndex }.collect { page ->
-            if (page != previousPage) {
-                scrollDirection = if (page > previousPage) 1 else -1
-                previousPage = page
-            }
-        }
-    }
-
     androidx.compose.runtime.SideEffect { annot.viewScale = scale }
 
-    // Warm just one page in the current travel direction, and only after visible pages are ready.
-    // Any new scroll cancels a prefetch that is still waiting for the renderer mutex.
-    val currentPage = listState.firstVisibleItemIndex
-    val scrolling = listState.isScrollInProgress
-    LaunchedEffect(
-        engine, documentId, currentPage, scrolling, renderWidth,
-        annotationRevision, scrollDirection, drawing
-    ) {
-        if (scrolling || drawing) return@LaunchedEffect
-        delay(140)
-
-        var visiblePages = listState.layoutInfo.visibleItemsInfo.map { it.index }
-            .filter { it in 0 until engine.pageCount }
-        if (visiblePages.isEmpty()) return@LaunchedEffect
-
-        var edgePage = if (scrollDirection > 0) visiblePages.maxOrNull()!! else visiblePages.minOrNull()!!
-        var edgePageReady = false
-        var attempts = 0
-        while (!edgePageReady && attempts < 6) {
-            edgePageReady = engine.isPageRendered(edgePage, renderWidth, annotationRevision)
-            if (!edgePageReady) {
-                delay(80)
-                visiblePages = listState.layoutInfo.visibleItemsInfo.map { it.index }
-                    .filter { it in 0 until engine.pageCount }
-                if (visiblePages.isEmpty()) return@LaunchedEffect
-                edgePage = if (scrollDirection > 0) visiblePages.maxOrNull()!! else visiblePages.minOrNull()!!
-                attempts += 1
+    // Render two pages ahead in the travel direction, also while scrolling. Visible pages ask
+    // for the renderer first; scroll state is read inside snapshotFlow to avoid recomposition.
+    LaunchedEffect(engine, documentId, listState, renderWidth, annotationRevision, drawing) {
+        if (drawing) return@LaunchedEffect
+        var previousPage = listState.firstVisibleItemIndex
+        var direction = 1
+        snapshotFlow {
+            val visible = listState.layoutInfo.visibleItemsInfo
+            (visible.firstOrNull()?.index ?: 0) to (visible.lastOrNull()?.index ?: 0)
+        }.distinctUntilChanged().collectLatest { (first, last) ->
+            if (first != previousPage) {
+                direction = if (first > previousPage) 1 else -1
+                previousPage = first
             }
-        }
-        if (!edgePageReady) return@LaunchedEffect
-
-        val nextPage = edgePage + scrollDirection
-        if (nextPage in 0 until engine.pageCount) {
-            try {
-                engine.renderPageCached(nextPage, renderWidth, annotationRevision)
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (e: Exception) {
-                com.iman.pdf.logSwallowed("ViewerPages:prefetch", e)
+            delay(32)
+            val edge = if (direction > 0) last else first
+            for (step in 1..2) {
+                val page = edge + direction * step
+                if (page !in 0 until engine.pageCount) break
+                try {
+                    engine.renderPageCached(page, renderWidth, annotationRevision)
+                        .prepareToDraw()
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (e: Exception) {
+                    com.iman.pdf.logSwallowed("ViewerPages:prefetch", e)
+                }
             }
         }
     }
@@ -236,17 +212,14 @@ internal fun ViewerPositionMemory(
     LaunchedEffect(scale) {
         LastPage.saveZoom(context, documentId, scale)
     }
-    val currentPage by remember { derivedStateOf { listState.firstVisibleItemIndex } }
-    LaunchedEffect(currentPage, listState.firstVisibleItemScrollOffset) {
-        delay(250)
-        LastPage.savePosition(
-            context,
-            documentId,
-            pageCount,
-            currentPage,
-            listState.firstVisibleItemScrollOffset,
-            0
-        )
+    // Saved once scrolling pauses, without recomposing on every scrolled pixel.
+    LaunchedEffect(documentId, listState) {
+        snapshotFlow {
+            listState.firstVisibleItemIndex to listState.firstVisibleItemScrollOffset
+        }.collectLatest { (page, offset) ->
+            delay(250)
+            LastPage.savePosition(context, documentId, pageCount, page, offset, 0)
+        }
     }
     DisposableEffect(documentId) {
         onDispose {

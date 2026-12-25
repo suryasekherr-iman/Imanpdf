@@ -10,7 +10,8 @@ import com.artifex.mupdf.fitz.PDFDocument
 import com.artifex.mupdf.fitz.PDFPage
 import com.artifex.mupdf.fitz.PDFWidget
 import com.artifex.mupdf.fitz.Rect
-import com.artifex.mupdf.fitz.Pixmap
+import com.artifex.mupdf.fitz.RectI
+import com.artifex.mupdf.fitz.android.AndroidDrawDevice
 import com.iman.pdf.annot.MarkRect
 import com.iman.pdf.annot.SavedMarkup
 import com.iman.pdf.annot.defaultMarkColor
@@ -22,10 +23,10 @@ class MuPdfEngine {
     private var document: Document? = null
     private var pdf: PDFDocument? = null
     private var source: File? = null
+    @Volatile
     private var cachedPageCount: Int = 0
 
     // Cached during openDocument (called from Dispatchers.IO) so Compose reads never touch MuPDF.
-    @get:Synchronized
     val pageCount: Int get() = cachedPageCount
     @get:Synchronized
     val file: File? get() = source
@@ -103,59 +104,31 @@ class MuPdfEngine {
         }
     }
 
-    /**
-     * Converts MuPDF's RGB pixmap in small row batches. A full-page IntArray used to sit in
-     * memory alongside the pixmap samples and final Bitmap, creating large transient allocations
-     * and GC pauses on low-memory devices.
-     */
+    /** Draws straight into the Bitmap's pixels (no intermediate pixmap or Kotlin pixel copy). */
     private fun rasterizePage(
         page: com.artifex.mupdf.fitz.Page,
         scale: Float
     ): Bitmap? {
-        var pixmap: Pixmap? = null
         var bitmap: Bitmap? = null
+        var device: AndroidDrawDevice? = null
         return try {
-            pixmap = page.toPixmap(
-                Matrix(scale.coerceIn(0.25f, 6f)),
-                ColorSpace.DeviceRGB,
-                false,
-                true
-            )
-            val width = pixmap.width
-            val height = pixmap.height
-            val stride = pixmap.stride
-            val components = pixmap.numberOfComponents
-            val samples = pixmap.samples
-            require(width > 0 && height > 0 && components >= 3)
-
+            val matrix = Matrix(scale.coerceIn(0.25f, 6f))
+            val box = RectI(page.bounds.transform(matrix))
+            val width = box.x1 - box.x0
+            val height = box.y1 - box.y0
+            require(width > 0 && height > 0)
             bitmap = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
-            val rowsPerBatch = minOf(height, 64)
-            val pixels = IntArray(width * rowsPerBatch)
-            var top = 0
-            while (top < height) {
-                val rows = minOf(rowsPerBatch, height - top)
-                for (row in 0 until rows) {
-                    var sourceOffset = (top + row) * stride
-                    val destinationOffset = row * width
-                    for (x in 0 until width) {
-                        val red = samples[sourceOffset].toInt() and 255
-                        val green = samples[sourceOffset + 1].toInt() and 255
-                        val blue = samples[sourceOffset + 2].toInt() and 255
-                        pixels[destinationOffset + x] =
-                            (0xff shl 24) or (red shl 16) or (green shl 8) or blue
-                        sourceOffset += components
-                    }
-                }
-                bitmap.setPixels(pixels, 0, width, 0, top, width, rows)
-                top += rows
-            }
+            bitmap.eraseColor(android.graphics.Color.WHITE)
+            device = AndroidDrawDevice(bitmap, box.x0, box.y0, false)
+            page.run(device, matrix, null)
+            device.close()
             bitmap
         } catch (e: Exception) {
             bitmap?.recycle()
             com.iman.pdf.logSwallowed("MuPdfEngine:rasterize", e)
             null
         } finally {
-            pixmap?.destroy()
+            device?.destroy()
         }
     }
 

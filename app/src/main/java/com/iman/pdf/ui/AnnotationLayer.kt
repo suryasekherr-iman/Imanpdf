@@ -77,9 +77,15 @@ fun AnnotationLayer(
     val tool = annot.tool
 
     var textLines by remember(page) { mutableStateOf<List<List<TextGlyph>>>(emptyList()) }
-    LaunchedEffect(page, revision) { textLines = loadText(page) }
+    LaunchedEffect(page, revision) {
+        kotlinx.coroutines.delay(250)
+        textLines = loadText(page)
+    }
     var saved by remember(page) { mutableStateOf<List<SavedMarkup>>(emptyList()) }
-    LaunchedEffect(page, revision) { saved = loadSaved(page) }
+    LaunchedEffect(page, revision) {
+        kotlinx.coroutines.delay(250)
+        saved = loadSaved(page)
+    }
     val currentLines by rememberUpdatedState(textLines)
     val currentLoadText by rememberUpdatedState(loadText)
     val currentSaved by rememberUpdatedState(saved)

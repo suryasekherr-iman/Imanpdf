@@ -64,13 +64,9 @@ class PdfEngine private constructor(
             currentCoroutineContext().ensureActive()
             renderCache.get(key)?.let { return@withLock it }
 
+            // A finished render is kept even if its row has just left the screen: a fling often
+            // comes straight back to it.
             val bitmap = renderPageWithFallback(index, safeWidth)
-            try {
-                currentCoroutineContext().ensureActive()
-            } catch (cancelled: CancellationException) {
-                bitmap.recycle()
-                throw cancelled
-            }
 
             val accepted = synchronized(renderCacheGuard) {
                 if (renderGeneration != generation) {
@@ -88,13 +84,15 @@ class PdfEngine private constructor(
         }
     }
 
-    /** True only when this exact page/width/annotation revision is already ready in memory. */
-    fun isPageRendered(index: Int, targetWidth: Int, revision: Int = 0): Boolean {
-        if (index !in 0 until pageCount) return false
+    /** The already rendered bitmap, if any. Never blocks, so it is safe during composition. */
+    fun cachedPage(index: Int, targetWidth: Int, revision: Int = 0): Bitmap? {
         val safeWidth = targetWidth.coerceIn(1, maxRenderWidth)
         val generation = synchronized(renderCacheGuard) { renderGeneration }
-        return renderCache.get(RenderKey(index, safeWidth, revision, generation)) != null
+        return renderCache.get(RenderKey(index, safeWidth, revision, generation))
     }
+
+    fun isPageRendered(index: Int, targetWidth: Int, revision: Int = 0): Boolean =
+        cachedPage(index, targetWidth, revision) != null
 
     private fun renderPageWithFallback(index: Int, requestedWidth: Int): Bitmap {
         return try {
@@ -118,13 +116,22 @@ class PdfEngine private constructor(
         }
     }
 
-    private fun invalidateRenderCache() {
+    private fun invalidateRenderCache(reloadRatios: Boolean = true) {
         synchronized(renderCacheGuard) {
             renderGeneration += 1
             renderCache.evictAll()
         }
         ratios.clear()
+        if (reloadRatios) loadPageRatios()
     }
+
+    /** Page shapes are read up front so list rows never change height while scrolling. */
+    private fun loadPageRatios() {
+        for (index in 0 until pageCount) pageAspectRatio(index)
+    }
+
+    /** Non-blocking lookup for composition. */
+    fun cachedPageAspectRatio(index: Int): Float? = ratios[index]
 
     fun renderPage(index: Int, targetWidth: Int): Bitmap {
         return checkNotNull(mupdf.renderPageToWidth(index, targetWidth.coerceIn(1, maxRenderWidth))) {
@@ -182,7 +189,7 @@ class PdfEngine private constructor(
         // Close waits for any native render already in progress; invalidating afterwards also
         // clears a page bitmap that completed just before MuPDF released the document.
         mupdf.closeDocument()
-        invalidateRenderCache()
+        invalidateRenderCache(reloadRatios = false)
         if (deleteFileOnClose) file.delete()
     }
 
@@ -199,7 +206,7 @@ class PdfEngine private constructor(
                 val renderCacheMb = when {
                     lowRamDevice -> 10
                     memoryClass <= 192 -> 12
-                    else -> (memoryClass / 8).coerceIn(16, 48)
+                    else -> (memoryClass / 4).coerceIn(32, 96)
                 }
                 val maxRenderWidth = when {
                     lowRamDevice -> 1280
@@ -230,7 +237,7 @@ class PdfEngine private constructor(
                     deleteOnClose,
                     renderCacheMb * 1024,
                     maxRenderWidth
-                )
+                ).also { it.loadPageRatios() }
             } catch (e: Exception) {
                 com.iman.pdf.logSwallowed("PdfEngine:open", e)
                 temp?.delete()
