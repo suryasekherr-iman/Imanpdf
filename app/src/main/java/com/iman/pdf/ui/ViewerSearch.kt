@@ -25,6 +25,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.platform.SoftwareKeyboardController
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import com.iman.pdf.pdf.PdfEngine
 import com.iman.pdf.pdf.PdfText
@@ -98,25 +99,26 @@ internal fun ViewerSearchNav(search: ViewerSearch) {
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surface)
+            .background(Color(0xFFF3F4F6))
             .navigationBarsPadding()
             .padding(horizontal = 8.dp, vertical = 4.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         TextButton(onClick = { search.searched = true }) {
-            Text("List")
+            Text("List", color = Color(0xFF0233FF))
         }
         Text(
             text = (search.activeHit + 1).toString() + " / " + search.hits.size,
             modifier = Modifier.weight(1f),
             textAlign = TextAlign.Center,
-            style = MaterialTheme.typography.titleMedium
+            style = MaterialTheme.typography.titleMedium,
+            color = Color(0xFF111111)
         )
         IconButton(onClick = { search.goToHit(search.activeHit - 1) }) {
-            Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Previous result")
+            Icon(Icons.Filled.KeyboardArrowUp, contentDescription = "Previous result", tint = Color(0xFF111111))
         }
         IconButton(onClick = { search.goToHit(search.activeHit + 1) }) {
-            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Next result")
+            Icon(Icons.Filled.KeyboardArrowDown, contentDescription = "Next result", tint = Color(0xFF111111))
         }
     }
 }
